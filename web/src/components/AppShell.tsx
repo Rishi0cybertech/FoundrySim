@@ -255,9 +255,46 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             )}
           </header>
 
-          <main className="flex-1 w-full max-w-6xl mx-auto p-4 md:p-8">
+          <main className="flex-1 w-full max-w-6xl mx-auto p-4 md:p-8 pb-24">
             {children}
           </main>
+
+          {/* Minimal Floating Action Pill */}
+          <div className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30">
+            <div
+              className="flex items-center gap-1 px-2 py-1.5 rounded-full border shadow-sm"
+              style={{
+                backgroundColor: "var(--bg-card)",
+                borderColor: "var(--border-hairline)",
+              }}
+            >
+              {[
+                { href: "/", label: "CEO Chat" },
+                { href: "/journey", label: "2–10Y Journey" },
+                { href: "/analytics", label: "20Y Analytics" },
+                { href: "/audit", label: "7-Point Audit" },
+              ].map((pill) => {
+                const active = pathname === pill.href;
+                return (
+                  <Link
+                    key={pill.href}
+                    href={pill.href}
+                    className="px-3 py-1 rounded-full text-[11px] font-medium transition-colors whitespace-nowrap"
+                    style={
+                      active
+                        ? {
+                            backgroundColor: "var(--accent-primary)",
+                            color: "var(--accent-contrast)",
+                          }
+                        : { color: "var(--text-muted)" }
+                    }
+                  >
+                    {pill.label}
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
         </div>
       </div>
     </MotionConfig>

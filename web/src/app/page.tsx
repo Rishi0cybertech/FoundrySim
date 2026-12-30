@@ -1,23 +1,41 @@
 "use client";
 
 import React, { useState } from "react";
+import dynamic from "next/dynamic";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
+  AlertTriangle,
   ArrowUpRight,
   Bot,
   Compass,
   Download,
+  Lightbulb,
   Send,
+  ShieldCheck,
   Sparkles,
+  Target,
+  Users,
 } from "lucide-react";
 import { useSimulation } from "@/components/SimulationContext";
 import { VerdictBadge } from "@/components/VerdictBadge";
+import type { CompanionState } from "@/components/CeoCompanion3D";
 import { SAMPLE_IDEAS } from "@/lib/api";
 
+const CeoCompanion3D = dynamic(
+  () => import("@/components/CeoCompanion3D").then((m) => m.CeoCompanion3D),
+  { ssr: false }
+);
+
 export default function FounderWelcomeChatPage() {
-  const { simulation, runSimulation, loading, targetRegion, setTargetRegion } =
-    useSimulation();
+  const {
+    simulation,
+    runSimulation,
+    loading,
+    targetRegion,
+    setTargetRegion,
+    theme,
+  } = useSimulation();
 
   const [pitch, setPitch] = useState(SAMPLE_IDEAS[0].payload.pitch);
   const [budget, setBudget] = useState(
@@ -73,58 +91,74 @@ export default function FounderWelcomeChatPage() {
     URL.revokeObjectURL(url);
   };
 
+  const hasAlert = simulation?.active_agents.some(
+    (a) => a.verdict === "BLOCK" || a.verdict === "RISK"
+  );
+  const companionState: CompanionState = loading
+    ? "thinking"
+    : hasAlert
+    ? "alert"
+    : simulation
+    ? "presenting"
+    : "idle";
+
   const cfo = simulation?.active_agents.find((a) => a.id === "budget_cfo");
   const gtm = simulation?.active_agents.find((a) => a.id === "revenue_gtm");
   const sec = simulation?.active_agents.find((a) => a.id === "secops_ai");
   const edge = simulation?.active_agents.find((a) => a.id === "user_edge");
+  const infra = simulation?.active_agents.find((a) => a.id === "database_infra");
 
   return (
-    <div className="max-w-4xl mx-auto space-y-8 py-4">
-      {/* Executive Welcome Header */}
+    <div className="max-w-5xl mx-auto space-y-6 py-2">
+      {/* Welcome Header + 3D CEO Companion Stage */}
       <motion.section
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
         transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-        className="space-y-4"
+        className="grid grid-cols-1 md:grid-cols-12 gap-5 items-center"
       >
-        <div className="space-y-1.5">
+        <div className="md:col-span-7 space-y-4">
           <div
             className="text-[11px] font-mono uppercase tracking-widest flex items-center gap-2"
             style={{ color: "var(--accent-primary)" }}
           >
             <Sparkles className="w-3.5 h-3.5" />
-            CEO Main Brain · Reality-Check Console
+            Founder&apos;s Chief of Staff
           </div>
           <h1 className="font-serif-display text-4xl sm:text-5xl font-semibold">
             Welcome, Founder
           </h1>
           <p className="text-xs sm:text-sm" style={{ color: "var(--text-muted)" }}>
-            Submit your venture thesis, monthly burn ceiling, and target region for an instant 7-specialist synthesis.
+            Enter your venture idea, monthly budget, and region for an instant 7-specialist reality check.
           </p>
+
+          {/* 3 One-Click Starter Idea Chips */}
+          <div className="flex flex-wrap gap-2 pt-1">
+            {SAMPLE_IDEAS.map((s, idx) => (
+              <button
+                key={s.label}
+                type="button"
+                onClick={() => handleChip(idx)}
+                className="px-3.5 py-1.5 text-xs font-medium rounded-full border transition-colors"
+                style={{
+                  backgroundColor: "var(--bg-card)",
+                  borderColor: "var(--border-hairline)",
+                  color: "var(--text-ink)",
+                }}
+              >
+                {s.label}
+              </button>
+            ))}
+          </div>
         </div>
 
-        {/* Instant Sample-Idea Chips */}
-        <div className="flex flex-wrap gap-2">
-          {SAMPLE_IDEAS.map((s, idx) => (
-            <button
-              key={s.label}
-              type="button"
-              onClick={() => handleChip(idx)}
-              className="px-3 py-1.5 text-xs font-medium rounded-[6px] border transition-colors"
-              style={{
-                backgroundColor: "var(--bg-card)",
-                borderColor: "var(--border-hairline)",
-                color: "var(--text-ink)",
-              }}
-            >
-              {s.label}
-            </button>
-          ))}
+        <div className="md:col-span-5">
+          <CeoCompanion3D state={companionState} theme={theme} />
         </div>
       </motion.section>
 
-      {/* Centerpiece Chat Input Window */}
-      <section className="theme-card p-5 space-y-4">
+      {/* Clean Chat Input */}
+      <section className="theme-card p-5">
         <form onSubmit={handleSubmit} className="space-y-3">
           <textarea
             rows={2}
@@ -133,7 +167,7 @@ export default function FounderWelcomeChatPage() {
             value={pitch}
             onChange={(e) => setPitch(e.target.value)}
             placeholder="Describe your startup idea, product wedge, and core user..."
-            className="w-full text-sm rounded-[6px] border p-3 focus:outline-none"
+            className="w-full text-sm rounded-xl border p-3.5 focus:outline-none"
             style={{
               backgroundColor: "var(--bg-canvas)",
               borderColor: "var(--border-hairline)",
@@ -154,7 +188,7 @@ export default function FounderWelcomeChatPage() {
                 required
                 value={budget}
                 onChange={(e) => setBudget(Number(e.target.value))}
-                className="w-full text-xs font-mono tabular-nums rounded-[6px] border px-3 py-2"
+                className="w-full text-xs font-mono tabular-nums rounded-xl border px-3 py-2.5"
                 style={{
                   backgroundColor: "var(--bg-canvas)",
                   borderColor: "var(--border-hairline)",
@@ -171,7 +205,7 @@ export default function FounderWelcomeChatPage() {
               <select
                 value={region}
                 onChange={(e) => setRegion(e.target.value)}
-                className="w-full text-xs rounded-[6px] border px-3 py-2"
+                className="w-full text-xs rounded-xl border px-3 py-2.5"
                 style={{
                   backgroundColor: "var(--bg-canvas)",
                   borderColor: "var(--border-hairline)",
@@ -187,21 +221,21 @@ export default function FounderWelcomeChatPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-[6px] disabled:opacity-60 transition-opacity"
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2.5 px-4 text-xs font-semibold rounded-xl disabled:opacity-60 transition-opacity"
                 style={{
                   backgroundColor: "var(--accent-primary)",
                   color: "var(--accent-contrast)",
                 }}
               >
                 <Send className="w-3.5 h-3.5" />
-                {loading ? "Simulating..." : "Run CEO"}
+                {loading ? "Auditing..." : "Run CEO"}
               </button>
             </div>
           </div>
         </form>
       </section>
 
-      {/* Structured 4-Card Visual Response */}
+      {/* 5 Visual-First Response Cards (2-line max per point) */}
       {simulation && (
         <motion.section
           key={simulation.project_title}
@@ -210,73 +244,76 @@ export default function FounderWelcomeChatPage() {
           transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
           className="space-y-4"
         >
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* 1) Real Scope & Wedge */}
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+            {/* 1. Real Scope */}
             <div className="theme-card theme-card-hover p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span
-                  className="text-[10px] font-mono uppercase tracking-wider"
-                  style={{ color: "var(--accent-primary)" }}
-                >
-                  01 · Real Scope &amp; Wedge
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                  <Target className="w-3.5 h-3.5" style={{ color: "var(--accent-primary)" }} />
+                  Real Scope
                 </span>
-                <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-[4px] border" style={{ borderColor: "var(--border-hairline)" }}>
-                  Score {simulation.overall_readiness_score.toFixed(1)}
+                <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-full border" style={{ borderColor: "var(--border-hairline)" }}>
+                  {simulation.overall_readiness_score.toFixed(1)}/100
                 </span>
               </div>
-              <p className="text-xs leading-relaxed line-clamp-2">
-                {simulation.project_title} — lock single-tenant MVP wedge and cut 40% secondary scope on Day 1.
+              <p className="text-xs leading-relaxed line-clamp-2" style={{ color: "var(--text-muted)" }}>
+                {simulation.project_title} — lock single-tenant MVP wedge and cut 40% non-core scope.
               </p>
             </div>
 
-            {/* 2) Real Target Market */}
+            {/* 2. Target Market (ICP) */}
             <div className="theme-card theme-card-hover p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span
-                  className="text-[10px] font-mono uppercase tracking-wider"
-                  style={{ color: "var(--accent-primary)" }}
-                >
-                  02 · Real Target Market (ICP)
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                  <Users className="w-3.5 h-3.5" style={{ color: "var(--accent-primary)" }} />
+                  Target Market (ICP)
                 </span>
                 <VerdictBadge verdict={gtm?.verdict || "PASS"} />
               </div>
-              <p className="text-xs leading-relaxed line-clamp-2">
-                {gtm?.memo || "Beachhead ICP in " + region + " with $99–$299/mo concierge pilot willingness to pay."}
+              <p className="text-xs leading-relaxed line-clamp-2" style={{ color: "var(--text-muted)" }}>
+                {gtm?.memo || `Beachhead ICP in ${region} with concierge pilot pricing.`}
               </p>
             </div>
 
-            {/* 3) Existing Flaws & Blind Spots */}
+            {/* 3. Flaws & Blind Spots */}
             <div className="theme-card theme-card-hover p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span
-                  className="text-[10px] font-mono uppercase tracking-wider"
-                  style={{ color: "var(--accent-primary)" }}
-                >
-                  03 · Existing Flaws &amp; Blind Spots
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                  <AlertTriangle className="w-3.5 h-3.5" style={{ color: "#8F1D24" }} />
+                  Flaws &amp; Blind Spots
                 </span>
-                <div className="flex gap-1">
-                  <VerdictBadge verdict={sec?.verdict || "RISK"} />
-                  <VerdictBadge verdict={cfo?.verdict || "RISK"} />
-                </div>
+                <VerdictBadge verdict={sec?.verdict === "BLOCK" || cfo?.verdict === "BLOCK" ? "BLOCK" : "RISK"} />
               </div>
-              <p className="text-xs leading-relaxed line-clamp-2">
+              <p className="text-xs leading-relaxed line-clamp-2" style={{ color: "var(--text-muted)" }}>
                 {sec?.blind_spots[0] || cfo?.blind_spots[0]}
               </p>
             </div>
 
-            {/* 4) Strengths & Untapped Build Areas */}
+            {/* 4. Strengths */}
             <div className="theme-card theme-card-hover p-4 space-y-2">
               <div className="flex items-center justify-between">
-                <span
-                  className="text-[10px] font-mono uppercase tracking-wider"
-                  style={{ color: "var(--accent-primary)" }}
-                >
-                  04 · Strengths &amp; Untapped Areas
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                  <ShieldCheck className="w-3.5 h-3.5" style={{ color: "var(--accent-primary)" }} />
+                  Strengths
                 </span>
-                <VerdictBadge verdict={edge?.verdict || "PASS"} />
+                <VerdictBadge verdict={infra?.verdict || "PASS"} />
               </div>
-              <p className="text-xs leading-relaxed line-clamp-2">
-                {edge?.recommended_fix || "Ship one-click sample presets and idempotency keys for rapid Day-1 activation."}
+              <p className="text-xs leading-relaxed line-clamp-2" style={{ color: "var(--text-muted)" }}>
+                {infra?.memo || "Lean stateless stack sustains 1,000 MAU with minimal fixed burn."}
+              </p>
+            </div>
+
+            {/* 5. Untapped Build Areas */}
+            <div className="theme-card theme-card-hover p-4 space-y-2 md:col-span-2 lg:col-span-2">
+              <div className="flex items-center justify-between">
+                <span className="inline-flex items-center gap-1.5 text-xs font-semibold">
+                  <Lightbulb className="w-3.5 h-3.5" style={{ color: "var(--accent-primary)" }} />
+                  Untapped Build Areas
+                </span>
+                <VerdictBadge verdict={edge?.verdict || "RISK"} />
+              </div>
+              <p className="text-xs leading-relaxed line-clamp-2" style={{ color: "var(--text-muted)" }}>
+                {edge?.recommended_fix || "Ship one-click sample presets and idempotency keys for instant Day-1 activation."}
               </p>
             </div>
           </div>
@@ -285,7 +322,7 @@ export default function FounderWelcomeChatPage() {
           <div className="flex flex-wrap items-center gap-2.5 pt-1">
             <Link
               href="/journey"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-[6px]"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-full"
               style={{
                 backgroundColor: "var(--accent-primary)",
                 color: "var(--accent-contrast)",
@@ -297,7 +334,7 @@ export default function FounderWelcomeChatPage() {
             </Link>
             <Link
               href="/agents"
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-[6px] border"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-full border"
               style={{
                 backgroundColor: "var(--bg-card)",
                 borderColor: "var(--border-hairline)",
@@ -309,7 +346,7 @@ export default function FounderWelcomeChatPage() {
             <button
               type="button"
               onClick={handleExportAudit}
-              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-[6px] border"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-full border"
               style={{
                 backgroundColor: "var(--bg-card)",
                 borderColor: "var(--border-hairline)",

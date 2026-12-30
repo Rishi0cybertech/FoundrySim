@@ -3,7 +3,7 @@
 :root,
 html[data-theme="sky-night"] {
   --bg-canvas: #0B1324;
-  --bg-card: #121D33;
+  --bg-card: #131F38;
   --bg-elevated: #17243E;
   --text-ink: #EEF2F7;
   --text-muted: #9FB0C9;
@@ -65,7 +65,7 @@ body {
 .theme-card {
   background-color: var(--bg-card);
   border: 1px solid var(--border-hairline);
-  border-radius: 8px;
+  border-radius: 16px;
   transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
