@@ -1,207 +1,295 @@
 "use client";
 
 import React, { useState } from "react";
-import { MessageSquare, Send } from "lucide-react";
+import dynamic from "next/dynamic";
+import Link from "next/link";
+import {
+  AlertTriangle,
+  ArrowUpRight,
+  Compass,
+  Lightbulb,
+  Send,
+  ShieldCheck,
+  Target,
+  Users,
+} from "lucide-react";
 import { useSimulation } from "@/components/SimulationContext";
-import { AgentMemoDrawer } from "@/components/AgentMemoDrawer";
 import { VerdictBadge } from "@/components/VerdictBadge";
-import { api } from "@/lib/api";
+import type { CompanionState } from "@/components/CeoCompanion3D";
+import { SAMPLE_IDEAS, simulator } from "@/lib/simulator";
 
-interface ChatTurn {
-  speaker: string;
-  text: string;
-}
+const CeoCompanion3D = dynamic(
+  () => import("@/components/CeoCompanion3D").then((m) => m.CeoCompanion3D),
+  { ssr: false }
+);
 
 export default function WarRoomPage() {
-  const { simulation, selectedAgentId, setSelectedAgentId } = useSimulation();
-  const [question, setQuestion] = useState("");
-  const [sending, setSending] = useState(false);
-  const [messages, setMessages] = useState<ChatTurn[]>([
-    {
-      speaker: "Head Agent · Chief of Staff",
-      text: "The council has completed its initial pass. Select any specialist on the verdict rail to review its memorandum, or question me on burn, security blocks, or launch scaling.",
-    },
-  ]);
+  const {
+    simulation,
+    runSimulation,
+    loading,
+    activePitch,
+    activeBudget,
+    targetRegion,
+    theme,
+    dynamicReadiness,
+  } = useSimulation();
 
-  const selectedAgent =
-    simulation?.active_agents.find((a) => a.id === selectedAgentId) ??
-    simulation?.active_agents[0] ??
-    null;
+  const [pitchInput, setPitchInput] = useState(activePitch);
+  const [budgetInput, setBudgetInput] = useState(activeBudget);
+  const [chatQuestion, setChatQuestion] = useState("");
+  const [chatReply, setChatReply] = useState<string | null>(null);
 
-  const handleAsk = async (e: React.FormEvent) => {
+  const handleSimulate = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!question.trim() || !simulation) return;
-    const q = question.trim();
-    setMessages((prev) => [...prev, { speaker: "Founder", text: q }]);
-    setQuestion("");
-    setSending(true);
-    try {
-      const res = await api.dialogue({
-        simulation_id: simulation.simulation_id,
-        question: q,
-        project_title: simulation.project_title,
-        overall_readiness_score: simulation.overall_readiness_score,
-      });
-      setMessages((prev) => [
-        ...prev,
-        { speaker: res.speaker, text: res.reply },
-      ]);
-    } catch (err) {
-      console.error(err);
-    } finally {
-      setSending(false);
-    }
+    if (!pitchInput.trim()) return;
+    await runSimulation(
+      {
+        pitch: pitchInput.trim(),
+        monthly_budget_usd: Number(budgetInput),
+        target_users: `${targetRegion} early adopters`,
+        venture_type: pitchInput.toLowerCase().includes("hardware")
+          ? "Hardware/IoT"
+          : pitchInput.toLowerCase().includes("marketplace")
+          ? "Marketplace"
+          : "SaaS",
+      },
+      targetRegion
+    );
   };
 
-  if (!simulation) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 sm:px-6 py-12">
-        <div className="luxury-panel p-8 text-center text-sm text-[#524E48]">
-          Loading War Room simulation...
-        </div>
-      </div>
-    );
-  }
+  const handleFollowUp = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!chatQuestion.trim() || !simulation) return;
+    const res = await simulator.dialogue({
+      simulation_id: simulation.simulation_id,
+      question: chatQuestion.trim(),
+      project_title: simulation.project_title,
+      overall_readiness_score: dynamicReadiness,
+    });
+    setChatReply(res.reply);
+    setChatQuestion("");
+  };
+
+  const hasAlert = simulation?.active_agents.some(
+    (a) => a.verdict === "BLOCK" || a.verdict === "RISK"
+  );
+  const companionState: CompanionState = loading
+    ? "thinking"
+    : hasAlert
+    ? "alert"
+    : "presenting";
+
+  const gtm = simulation?.active_agents.find((a) => a.id === "revenue_gtm");
+  const sec = simulation?.active_agents.find((a) => a.id === "secops_ai");
+  const cfo = simulation?.active_agents.find((a) => a.id === "budget_cfo");
+  const infra = simulation?.active_agents.find((a) => a.id === "database_infra");
+  const edge = simulation?.active_agents.find((a) => a.id === "user_edge");
 
   return (
-    <div className="max-w-6xl mx-auto px-4 sm:px-6 py-8 md:py-10 space-y-6">
-      {/* Executive Header */}
-      <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 pb-5 border-b border-[#E6E0D4]">
-        <div>
-          <div className="text-[11px] font-mono uppercase tracking-widest text-[#8F1D24]">
-            Executive War Room
+    <div className="space-y-6">
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-center">
+        <div className="lg:col-span-7 space-y-3">
+          <div
+            className="text-[11px] font-mono uppercase tracking-widest"
+            style={{ color: "var(--accent-primary)" }}
+          >
+            Interactive War Room
           </div>
-          <h1 className="font-serif-display text-3xl font-semibold text-[#141414] mt-1">
-            {simulation.project_title}
+          <h1 className="font-serif-display text-3xl sm:text-4xl font-semibold">
+            {simulation?.project_title || "CEO Companion Console"}
           </h1>
-          <p className="text-xs text-[#524E48] mt-1">
-            {simulation.executive_summary}
-          </p>
+          <div className="flex flex-wrap gap-2">
+            {SAMPLE_IDEAS.map((s) => (
+              <button
+                key={s.chip}
+                type="button"
+                onClick={() => {
+                  setPitchInput(s.payload.pitch);
+                  setBudgetInput(s.payload.monthly_budget_usd);
+                  runSimulation(s.payload, s.region);
+                }}
+                className="px-3 py-1 text-xs rounded-full border"
+                style={{
+                  backgroundColor: "var(--bg-card)",
+                  borderColor: "var(--border-hairline)",
+                }}
+              >
+                {s.chip}
+              </button>
+            ))}
+          </div>
         </div>
-
-        <div className="px-4 py-2.5 rounded-[4px] bg-[#F5F2EB] border border-[#E6E0D4] shrink-0 text-right">
-          <div className="text-[10px] font-mono uppercase tracking-widest text-[#524E48]">
-            Readiness Index
-          </div>
-          <div className="font-mono text-2xl font-bold tabular-nums text-[#8F1D24]">
-            {simulation.overall_readiness_score.toFixed(1)} / 100
-          </div>
+        <div className="lg:col-span-5">
+          <CeoCompanion3D state={companionState} theme={theme} />
         </div>
       </div>
 
-      {/* Clean 2-Pane Workspace: Dialogue + Verdict Rail (Left) & Audit Drawer (Right) */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Left Pane: Head Agent Dialogue + Live Agent Verdict Rail */}
-        <div className="lg:col-span-7 space-y-6">
-          {/* Live Agent Verdict Rail */}
-          <section className="luxury-panel overflow-hidden">
-            <div className="px-5 py-3.5 border-b border-[#E6E0D4] bg-[#F5F2EB] flex items-center justify-between">
-              <span className="text-xs font-mono uppercase tracking-wider text-[#141414] font-semibold">
-                7-Specialist Verdict Rail
-              </span>
-              <span className="text-[11px] font-mono text-[#524E48]">
-                Click any advisor to inspect
-              </span>
-            </div>
-            <div className="divide-y divide-[#E6E0D4]">
-              {simulation.active_agents.map((agent, idx) => {
-                const isSelected = selectedAgent?.id === agent.id;
-                return (
-                  <button
-                    key={agent.id}
-                    type="button"
-                    onClick={() => setSelectedAgentId(agent.id)}
-                    className={`w-full px-5 py-3.5 flex items-center justify-between gap-4 text-left transition-colors ${
-                      isSelected
-                        ? "bg-[#F5F2EB] border-l-2 border-l-[#8F1D24]"
-                        : "bg-[#FFFFFF] hover:bg-[#F5F2EB]/60"
-                    }`}
-                  >
-                    <div className="min-w-0">
-                      <div className="flex items-center gap-2">
-                        <span className="font-mono text-[11px] text-[#524E48] tabular-nums">
-                          0{idx + 1}
-                        </span>
-                        <span className="text-sm font-semibold text-[#141414]">
-                          {agent.role}
-                        </span>
-                        <span className="hidden sm:inline text-xs text-[#524E48]">
-                          · {agent.domain}
-                        </span>
-                      </div>
-                      <p className="text-xs text-[#524E48] truncate mt-0.5">
-                        {agent.memo}
-                      </p>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <span className="font-mono text-xs text-[#524E48] tabular-nums">
-                        {(agent.confidence * 100).toFixed(0)}%
-                      </span>
-                      <VerdictBadge verdict={agent.verdict} />
-                    </div>
-                  </button>
-                );
-              })}
-            </div>
-          </section>
-
-          {/* Head Agent (CEO) Dialogue */}
-          <section className="luxury-panel p-5 space-y-4">
-            <div className="flex items-center justify-between pb-3 border-b border-[#E6E0D4]">
-              <div className="flex items-center gap-2 text-xs font-mono uppercase tracking-wider font-semibold text-[#141414]">
-                <MessageSquare className="w-4 h-4 text-[#8F1D24]" />
-                Head Agent Dialogue
-              </div>
-              <span className="text-[10px] font-mono text-[#C99A2E]">
-                ● IN SESSION
-              </span>
-            </div>
-
-            <div className="space-y-3 max-h-[260px] overflow-y-auto pr-1">
-              {messages.map((m, i) => (
-                <div
-                  key={i}
-                  className={`p-3.5 rounded-[4px] text-xs leading-relaxed ${
-                    m.speaker === "Founder"
-                      ? "bg-[#141414] text-white ml-8"
-                      : "bg-[#F5F2EB] border border-[#E6E0D4] text-[#141414] mr-4"
-                  }`}
-                >
-                  <div className="text-[10px] font-mono uppercase tracking-wider opacity-75 mb-1">
-                    {m.speaker}
-                  </div>
-                  {m.text}
-                </div>
-              ))}
-            </div>
-
-            <form onSubmit={handleAsk} className="flex gap-2 pt-2 border-t border-[#E6E0D4]">
-              <input
-                type="text"
-                value={question}
-                onChange={(e) => setQuestion(e.target.value)}
-                placeholder="Ask the Head Agent about burn, security blocks, or launch readiness..."
-                className="flex-1 text-xs bg-[#FFFFFF] border border-[#E6E0D4] rounded-[4px] px-3 py-2.5 text-[#141414] focus:outline-none focus:border-[#8F1D24]"
-              />
-              <button
-                type="submit"
-                disabled={sending}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-medium rounded-[4px] bg-[#8F1D24] text-white hover:bg-[#73161C] disabled:opacity-50 transition-colors"
-              >
-                <Send className="w-3.5 h-3.5" />
-                Ask
-              </button>
-            </form>
-          </section>
+      {/* Idea Persistence Form */}
+      <form onSubmit={handleSimulate} className="theme-card p-4 space-y-3">
+        <div className="grid grid-cols-1 sm:grid-cols-12 gap-3 items-end">
+          <div className="sm:col-span-7">
+            <label className="block text-[10px] font-mono uppercase mb-1" style={{ color: "var(--text-muted)" }}>
+              Startup Pitch (Persists Across All Routes)
+            </label>
+            <input
+              type="text"
+              required
+              minLength={10}
+              value={pitchInput}
+              onChange={(e) => setPitchInput(e.target.value)}
+              className="w-full text-xs sm:text-sm rounded-xl border px-3 py-2.5"
+              style={{
+                backgroundColor: "var(--bg-canvas)",
+                borderColor: "var(--border-hairline)",
+              }}
+            />
+          </div>
+          <div className="sm:col-span-2">
+            <label className="block text-[10px] font-mono uppercase mb-1" style={{ color: "var(--text-muted)" }}>
+              Budget ($/mo)
+            </label>
+            <input
+              type="number"
+              min={0}
+              value={budgetInput}
+              onChange={(e) => setBudgetInput(Number(e.target.value))}
+              className="w-full text-xs font-mono tabular-nums rounded-xl border px-3 py-2.5"
+              style={{
+                backgroundColor: "var(--bg-canvas)",
+                borderColor: "var(--border-hairline)",
+              }}
+            />
+          </div>
+          <div className="sm:col-span-3">
+            <button
+              type="submit"
+              disabled={loading}
+              className="w-full py-2.5 px-4 text-xs font-semibold rounded-xl"
+              style={{
+                backgroundColor: "var(--accent-primary)",
+                color: "var(--accent-contrast)",
+              }}
+            >
+              {loading ? "Simulating..." : "Update Simulation"}
+            </button>
+          </div>
         </div>
+      </form>
 
-        {/* Right Pane: Slide-Over Audit Drawer */}
-        <div className="lg:col-span-5 lg:sticky lg:top-24">
-          <AgentMemoDrawer
-            agent={selectedAgent}
-            onClose={() => setSelectedAgentId(null)}
+      {/* 5 Compact Visual Cards */}
+      {simulation && (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+          <div className="theme-card p-4 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5">
+                <Target className="w-3.5 h-3.5" style={{ color: "var(--accent-primary)" }} />
+                Real Scope
+              </span>
+              <span className="font-mono text-[11px] tabular-nums">
+                {dynamicReadiness.toFixed(1)}/100
+              </span>
+            </div>
+            <p className="text-xs line-clamp-2" style={{ color: "var(--text-muted)" }}>
+              {simulation.project_title} — focus on single-tenant MVP wedge first.
+            </p>
+          </div>
+
+          <div className="theme-card p-4 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5">
+                <Users className="w-3.5 h-3.5" style={{ color: "var(--accent-primary)" }} />
+                Target Market (ICP)
+              </span>
+              <VerdictBadge verdict={gtm?.verdict || "PASS"} />
+            </div>
+            <p className="text-xs line-clamp-2" style={{ color: "var(--text-muted)" }}>
+              {gtm?.memo}
+            </p>
+          </div>
+
+          <div className="theme-card p-4 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5">
+                <AlertTriangle className="w-3.5 h-3.5" style={{ color: "#8F1D24" }} />
+                Flaws &amp; Blind Spots
+              </span>
+              <VerdictBadge verdict={sec?.verdict === "BLOCK" || cfo?.verdict === "BLOCK" ? "BLOCK" : "RISK"} />
+            </div>
+            <p className="text-xs line-clamp-2" style={{ color: "var(--text-muted)" }}>
+              {sec?.blind_spots[0] || cfo?.blind_spots[0]}
+            </p>
+          </div>
+
+          <div className="theme-card p-4 space-y-1.5">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5">
+                <ShieldCheck className="w-3.5 h-3.5" style={{ color: "var(--accent-primary)" }} />
+                Strengths
+              </span>
+              <VerdictBadge verdict={infra?.verdict || "PASS"} />
+            </div>
+            <p className="text-xs line-clamp-2" style={{ color: "var(--text-muted)" }}>
+              {infra?.memo}
+            </p>
+          </div>
+
+          <div className="theme-card p-4 space-y-1.5 md:col-span-2">
+            <div className="flex items-center justify-between text-xs font-semibold">
+              <span className="inline-flex items-center gap-1.5">
+                <Lightbulb className="w-3.5 h-3.5" style={{ color: "var(--accent-primary)" }} />
+                Next Build Areas
+              </span>
+              <VerdictBadge verdict={edge?.verdict || "RISK"} />
+            </div>
+            <p className="text-xs line-clamp-2" style={{ color: "var(--text-muted)" }}>
+              {edge?.recommended_fix}
+            </p>
+          </div>
+        </div>
+      )}
+
+      {/* Conversational Follow-up with CEO */}
+      <div className="theme-card p-4 space-y-3">
+        {chatReply && (
+          <div className="p-3 rounded-xl border text-xs leading-relaxed" style={{ backgroundColor: "var(--bg-canvas)", borderColor: "var(--border-hairline)" }}>
+            <strong style={{ color: "var(--accent-primary)" }}>CEO Companion: </strong>
+            {chatReply}
+          </div>
+        )}
+        <form onSubmit={handleFollowUp} className="flex gap-2">
+          <input
+            type="text"
+            value={chatQuestion}
+            onChange={(e) => setChatQuestion(e.target.value)}
+            placeholder="Ask the CEO Companion about burn, security blocks, or launch readiness..."
+            className="flex-1 text-xs rounded-xl border px-3 py-2.5"
+            style={{
+              backgroundColor: "var(--bg-canvas)",
+              borderColor: "var(--border-hairline)",
+            }}
           />
-        </div>
+          <button
+            type="submit"
+            className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold rounded-xl"
+            style={{
+              backgroundColor: "var(--accent-primary)",
+              color: "var(--accent-contrast)",
+            }}
+          >
+            <Send className="w-3.5 h-3.5" />
+            Ask
+          </button>
+          <Link
+            href="/journey"
+            className="hidden sm:inline-flex items-center gap-1 px-4 py-2.5 text-xs font-medium rounded-xl border"
+            style={{ borderColor: "var(--border-hairline)" }}
+          >
+            <Compass className="w-3.5 h-3.5" />
+            2–10Y
+            <ArrowUpRight className="w-3.5 h-3.5" />
+          </Link>
+        </form>
       </div>
     </div>
   );
