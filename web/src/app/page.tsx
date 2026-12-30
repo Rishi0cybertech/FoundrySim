@@ -1,26 +1,80 @@
 "use client";
 
 import React, { useState } from "react";
-import dynamic from "next/dynamic";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowRight, Play, Sparkles } from "lucide-react";
+import { ArrowRight, Check } from "lucide-react";
 import { useSimulation } from "@/components/SimulationContext";
+import { ArchitecturalPedestal } from "@/components/ArchitecturalPedestal";
 import { VerdictBadge } from "@/components/VerdictBadge";
 import { VENTURE_PRESETS } from "@/lib/api";
 
-const ExecutiveBoardroom3D = dynamic(
-  () =>
-    import("@/components/ExecutiveBoardroom3D").then(
-      (m) => m.ExecutiveBoardroom3D
-    ),
-  { ssr: false }
-);
+const WORKFLOW_STEPS = [
+  {
+    num: "01",
+    title: "Submit Venture Brief",
+    body: "Enter your product thesis, monthly burn ceiling, and target customer segment in plain English.",
+  },
+  {
+    num: "02",
+    title: "7 Specialists Audit",
+    body: "Legal, Infra, SecOps, CFO, Yearly Ops, GTM, and Edge-Case agents run deterministic blind-spot checks.",
+  },
+  {
+    num: "03",
+    title: "Adversarial Synthesis",
+    body: "The Head Agent resolves conflicts between growth velocity, burn limits, and security guardrails.",
+  },
+  {
+    num: "04",
+    title: "90-Day Execution Gate",
+    body: "Inspect kill-switch thresholds and stress-test Day-30 burn shocks and Day-60 launch surges.",
+  },
+];
 
-export default function LandingPitchPage() {
+const TIERS = [
+  {
+    name: "Solo Founder",
+    price: "$0",
+    cadence: "Local / Offline",
+    features: [
+      "7-Domain Deterministic Audit",
+      "Instant SaaS, Hardware & Marketplace Presets",
+      "Day-1 to Day-90 Burn & Runway Scrubber",
+    ],
+    cta: "Start Free Audit",
+    featured: false,
+  },
+  {
+    name: "Advisory Studio",
+    price: "$49",
+    cadence: "per month",
+    features: [
+      "Unlimited War Room Simulations",
+      "CEO Conversational Stress-Testing",
+      "Exportable Boardroom Audit Memorandums",
+    ],
+    cta: "Launch War Room",
+    featured: true,
+  },
+  {
+    name: "Institutional",
+    price: "$199",
+    cadence: "per cohort",
+    features: [
+      "Accelerator & Venture Studio Workspaces",
+      "Custom CFO & Compliance Kill-Switch Rules",
+      "Dedicated SQLite / Postgres Persistence",
+    ],
+    cta: "Open Console",
+    featured: false,
+  },
+];
+
+export default function FlagshipLandingPage() {
   const router = useRouter();
-  const { simulation, runSimulation, loading, selectedAgentId, setSelectedAgentId } =
-    useSimulation();
+  const { simulation, runSimulation, loading } = useSimulation();
 
   const [pitch, setPitch] = useState(VENTURE_PRESETS[0].payload.pitch);
   const [budget, setBudget] = useState(
@@ -32,6 +86,7 @@ export default function LandingPitchPage() {
   const [ventureType, setVentureType] = useState(
     VENTURE_PRESETS[0].payload.venture_type
   );
+  const [activeDomainIdx, setActiveDomainIdx] = useState(0);
 
   const applyPreset = (idx: number) => {
     const p = VENTURE_PRESETS[idx].payload;
@@ -54,55 +109,58 @@ export default function LandingPitchPage() {
     }
   };
 
-  return (
-    <div className="space-y-8">
-      {/* Split Hero: Pitch Intake (Left) + Live 3D Boardroom (Right) */}
-      <section className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.35 }}
-          className="lg:col-span-5 foundry-card p-6 flex flex-col justify-between gap-5"
-        >
-          <div className="space-y-2.5">
-            <div className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] bg-[#F6F7F9] border border-[#E2E8F0] text-[11px] font-mono uppercase tracking-wider text-[#0F2942]">
-              <Sparkles className="w-3 h-3" />
-              7-Agent Reality Check
-            </div>
-            <h1 className="text-2xl sm:text-3xl font-semibold tracking-tight text-[#0F172A]">
-              Stress-test your startup before writing line one.
-            </h1>
-            <p className="text-xs sm:text-sm text-[#475569] leading-relaxed">
-              Spawn 7 specialist agents—Legal, Infra, SecOps, CFO, Yearly Ops,
-              GTM, and Edge-Case—around an interactive 3D War Room table.
-            </p>
-          </div>
+  const agents = simulation?.active_agents || [];
+  const previewAgent = agents[activeDomainIdx] ?? agents[0];
 
-          {/* One-Click Sample Venture Presets */}
-          <div className="space-y-2">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#475569]">
-              One-Click Venture Presets
+  return (
+    <div className="bg-[#FFFFFF]">
+      {/* 1. Editorial Split Hero */}
+      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 md:py-20">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
+          {/* Left Column: Editorial Headline + Inline Pitch Intake */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:col-span-6 space-y-6"
+          >
+            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-[#524E48]">
+              <span className="w-2 h-2 rounded-full bg-[#C99A2E]" />
+              Executive Venture Reality Check
             </div>
-            <div className="flex flex-wrap gap-1.5">
+
+            <h1 className="font-serif-display text-4xl sm:text-5xl font-semibold text-[#141414] leading-[1.08]">
+              Audit your startup like an institutional advisory board.
+            </h1>
+
+            <p className="text-sm sm:text-base text-[#524E48] leading-relaxed max-w-xl">
+              Simulate 7 specialist advisors in real time to surface legal,
+              infrastructure, security, and burn-rate blind spots before you ship.
+            </p>
+
+            {/* Sample Venture Presets */}
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="text-[11px] font-mono uppercase tracking-wider text-[#524E48] mr-1">
+                Presets:
+              </span>
               {VENTURE_PRESETS.map((preset, idx) => (
                 <button
                   key={preset.label}
                   type="button"
                   onClick={() => applyPreset(idx)}
-                  className="px-2.5 py-1 text-[11px] font-medium rounded-[6px] bg-[#F6F7F9] border border-[#E2E8F0] text-[#0F172A] hover:border-[#0F2942] transition-colors"
+                  className={`px-3 py-1 text-xs font-medium rounded-[4px] border transition-colors ${
+                    ventureType === preset.payload.venture_type
+                      ? "bg-[#141414] text-white border-[#C99A2E]"
+                      : "bg-[#F5F2EB] text-[#141414] border-[#E6E0D4] hover:border-[#C99A2E]"
+                  }`}
                 >
                   {preset.label}
                 </button>
               ))}
             </div>
-          </div>
 
-          {/* Pitch Intake Form */}
-          <form onSubmit={handleSubmit} className="space-y-3.5">
-            <div>
-              <label className="block text-xs font-medium text-[#475569] mb-1">
-                Pitch &amp; Product Scope
-              </label>
+            {/* Inline Pitch Intake */}
+            <form onSubmit={handleSubmit} className="space-y-3 pt-1">
               <textarea
                 rows={3}
                 required
@@ -110,105 +168,278 @@ export default function LandingPitchPage() {
                 placeholder="Describe your startup idea, budget, and target users..."
                 value={pitch}
                 onChange={(e) => setPitch(e.target.value)}
-                className="w-full text-xs sm:text-sm bg-[#F6F7F9] border border-[#E2E8F0] rounded-[6px] p-3 text-[#0F172A] focus:outline-none focus:border-[#0F2942]"
+                className="w-full text-sm bg-[#FFFFFF] border border-[#E6E0D4] rounded-[6px] p-3.5 text-[#141414] placeholder:text-[#524E48]/70 focus:outline-none focus:border-[#8F1D24]"
               />
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-              <div>
-                <label className="block text-[11px] font-medium text-[#475569] mb-1">
-                  Monthly Budget ($)
-                </label>
-                <input
-                  type="number"
-                  min={0}
-                  required
-                  value={budget}
-                  onChange={(e) => setBudget(Number(e.target.value))}
-                  className="w-full text-xs font-mono tabular-nums bg-[#F6F7F9] border border-[#E2E8F0] rounded-[6px] px-2.5 py-2"
-                />
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                <div>
+                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[#524E48] mb-1">
+                    Budget ($/mo)
+                  </label>
+                  <input
+                    type="number"
+                    min={0}
+                    required
+                    value={budget}
+                    onChange={(e) => setBudget(Number(e.target.value))}
+                    className="w-full text-xs font-mono tabular-nums bg-[#F5F2EB] border border-[#E6E0D4] rounded-[4px] px-3 py-2 text-[#141414]"
+                  />
+                </div>
+                <div className="sm:col-span-2">
+                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[#524E48] mb-1">
+                    Target Users
+                  </label>
+                  <input
+                    type="text"
+                    required
+                    value={targetUsers}
+                    onChange={(e) => setTargetUsers(e.target.value)}
+                    className="w-full text-xs bg-[#F5F2EB] border border-[#E6E0D4] rounded-[4px] px-3 py-2 text-[#141414]"
+                  />
+                </div>
               </div>
-              <div>
-                <label className="block text-[11px] font-medium text-[#475569] mb-1">
-                  Venture Type
-                </label>
-                <select
-                  value={ventureType}
-                  onChange={(e) => setVentureType(e.target.value)}
-                  className="w-full text-xs bg-[#F6F7F9] border border-[#E2E8F0] rounded-[6px] px-2.5 py-2"
+
+              <div className="pt-1 flex flex-wrap items-center gap-3">
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="inline-flex items-center gap-2 px-6 py-3 text-xs font-medium uppercase tracking-wider rounded-[4px] bg-[#8F1D24] text-white hover:bg-[#73161C] disabled:opacity-60 transition-colors"
                 >
-                  <option value="SaaS">SaaS</option>
-                  <option value="Hardware/IoT">Hardware/IoT</option>
-                  <option value="Marketplace">Marketplace</option>
-                </select>
+                  {loading ? "Simulating Council..." : "Launch War Room"}
+                  <ArrowRight className="w-3.5 h-3.5" />
+                </button>
+                <Link
+                  href="/audit"
+                  className="px-4 py-3 text-xs font-medium text-[#141414] border border-[#E6E0D4] rounded-[4px] hover:border-[#C99A2E] transition-colors"
+                >
+                  View 7-Point Audit
+                </Link>
               </div>
-              <div>
-                <label className="block text-[11px] font-medium text-[#475569] mb-1">
-                  Target Users
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={targetUsers}
-                  onChange={(e) => setTargetUsers(e.target.value)}
-                  className="w-full text-xs bg-[#F6F7F9] border border-[#E2E8F0] rounded-[6px] px-2.5 py-2"
-                />
-              </div>
-            </div>
+            </form>
+          </motion.div>
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full inline-flex items-center justify-center gap-2 py-2.5 px-4 text-xs sm:text-sm font-medium rounded-[6px] bg-[#0F2942] text-white hover:bg-[#163a5c] disabled:opacity-60 transition-colors"
-            >
-              <Play className="w-3.5 h-3.5" />
-              {loading ? "Running 7-Agent Simulation..." : "Run War-Room Simulation"}
-              <ArrowRight className="w-3.5 h-3.5" />
-            </button>
-          </form>
-        </motion.div>
-
-        {/* Live 3D Boardroom Preview */}
-        <motion.div
-          initial={{ opacity: 0, y: 12 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4, delay: 0.08 }}
-          className="lg:col-span-7 flex flex-col gap-3"
-        >
-          <ExecutiveBoardroom3D
-            agents={simulation?.active_agents || []}
-            debates={simulation?.debates || []}
-            selectedAgentId={selectedAgentId}
-            onSelectAgent={(id) => setSelectedAgentId(id || null)}
-            className="h-[460px] lg:h-full min-h-[420px]"
-          />
-        </motion.div>
+          {/* Right Column: Museum-Grade Matte Architectural Pedestal */}
+          <motion.div
+            initial={{ opacity: 0, y: 12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
+            className="lg:col-span-6"
+          >
+            <ArchitecturalPedestal
+              agents={agents}
+              readinessScore={simulation?.overall_readiness_score ?? 76.5}
+              projectTitle={simulation?.project_title ?? "Venture Simulation"}
+              onSelectAgent={() => router.push("/war-room")}
+            />
+          </motion.div>
+        </div>
       </section>
 
-      {/* Instant Summary Strip */}
-      {simulation && (
-        <section className="foundry-card p-4 flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="space-y-0.5">
-            <div className="text-[11px] font-mono uppercase tracking-wider text-[#475569]">
-              Active Simulation · {simulation.project_title}
+      {/* 2. Band 1: How the Head Agent + 7 Specialists Work */}
+      <section className="border-t border-[#E6E0D4] bg-[#F5F2EB] py-16 md:py-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
+          <div className="max-w-2xl space-y-2">
+            <div className="text-[11px] font-mono uppercase tracking-widest text-[#8F1D24]">
+              Methodology
             </div>
-            <p className="text-xs sm:text-sm text-[#0F172A]">
-              {simulation.executive_summary}
-            </p>
+            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#141414]">
+              How the Head Agent &amp; 7 Specialists operate.
+            </h2>
           </div>
-          <div className="flex flex-wrap items-center gap-2 shrink-0">
-            {simulation.active_agents.map((a) => (
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
+            {WORKFLOW_STEPS.map((step) => (
               <div
-                key={a.id}
-                className="flex items-center gap-1.5 px-2 py-1 rounded-[6px] bg-[#F6F7F9] border border-[#E2E8F0] text-[11px]"
+                key={step.num}
+                className="luxury-card p-6 flex flex-col gap-3 border-t-2 border-t-[#C99A2E]"
               >
-                <span className="text-[#475569]">{a.role}</span>
-                <VerdictBadge verdict={a.verdict} />
+                <span className="font-mono text-xs font-semibold text-[#C99A2E] tabular-nums">
+                  {step.num}
+                </span>
+                <h3 className="font-serif-display text-xl font-semibold text-[#141414]">
+                  {step.title}
+                </h3>
+                <p className="text-xs text-[#524E48] leading-relaxed">
+                  {step.body}
+                </p>
               </div>
             ))}
           </div>
-        </section>
-      )}
+        </div>
+      </section>
+
+      {/* 3. Band 2: Interactive 7-Domain Blind-Spot Preview */}
+      <section className="border-t border-[#E6E0D4] bg-[#FFFFFF] py-16 md:py-20">
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
+          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
+            <div className="space-y-2">
+              <div className="text-[11px] font-mono uppercase tracking-widest text-[#8F1D24]">
+                7-Domain Reality Check
+              </div>
+              <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#141414]">
+                Inspect every solo-founder blind spot.
+              </h2>
+            </div>
+            <Link
+              href="/audit"
+              className="text-xs font-medium text-[#8F1D24] hover:underline"
+            >
+              Open Full Audit Matrix →
+            </Link>
+          </div>
+
+          {/* 7 Domain Tabs */}
+          <div className="flex flex-wrap gap-2 border-b border-[#E6E0D4] pb-4">
+            {agents.map((ag, idx) => (
+              <button
+                key={ag.id}
+                type="button"
+                onClick={() => setActiveDomainIdx(idx)}
+                className={`px-3.5 py-2 text-xs font-medium rounded-[4px] border transition-colors ${
+                  activeDomainIdx === idx
+                    ? "bg-[#8F1D24] text-white border-[#8F1D24]"
+                    : "bg-[#F5F2EB] text-[#141414] border-[#E6E0D4] hover:border-[#C99A2E]"
+                }`}
+              >
+                {ag.role}
+              </button>
+            ))}
+          </div>
+
+          {previewAgent && (
+            <div className="luxury-panel p-6 md:p-8 grid grid-cols-1 md:grid-cols-12 gap-6">
+              <div className="md:col-span-5 space-y-3">
+                <div className="text-[10px] font-mono uppercase tracking-widest text-[#524E48]">
+                  {previewAgent.domain}
+                </div>
+                <div className="flex items-center gap-3">
+                  <h3 className="font-serif-display text-2xl font-semibold text-[#141414]">
+                    {previewAgent.role}
+                  </h3>
+                  <VerdictBadge verdict={previewAgent.verdict} />
+                </div>
+                <p className="text-sm text-[#524E48] leading-relaxed">
+                  {previewAgent.memo}
+                </p>
+                <div className="pt-2 font-mono text-xs text-[#141414] tabular-nums">
+                  Confidence: {(previewAgent.confidence * 100).toFixed(0)}%
+                </div>
+              </div>
+
+              <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
+                <div className="p-4 rounded-[4px] bg-[#F5F2EB] border border-[#E6E0D4] space-y-2">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#524E48]">
+                    Blind Spots Caught
+                  </div>
+                  <ul className="space-y-1.5 text-xs text-[#141414]">
+                    {previewAgent.blind_spots.map((b, i) => (
+                      <li key={i}>• {b}</li>
+                    ))}
+                  </ul>
+                </div>
+                <div className="p-4 rounded-[4px] bg-[#FFFFFF] border border-[#E6E0D4] border-l-2 border-l-[#8F1D24] space-y-2">
+                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#8F1D24]">
+                    Kill-Switch &amp; Fix
+                  </div>
+                  <p className="text-xs text-[#141414]">
+                    <strong>Trigger:</strong> {previewAgent.kill_switch_condition}
+                  </p>
+                  <p className="text-xs text-[#524E48]">
+                    <strong>Fix:</strong> {previewAgent.recommended_fix}
+                  </p>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      </section>
+
+      {/* 4. Band 3: Transparent Tier Comparison & Final Callout */}
+      <section
+        id="pricing"
+        className="border-t border-[#E6E0D4] bg-[#F5F2EB] py-16 md:py-20"
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
+          <div className="max-w-2xl space-y-2">
+            <div className="text-[11px] font-mono uppercase tracking-widest text-[#8F1D24]">
+              Advisory Tiers
+            </div>
+            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#141414]">
+              Transparent institutional pricing.
+            </h2>
+          </div>
+
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            {TIERS.map((tier) => (
+              <div
+                key={tier.name}
+                className={`luxury-card p-6 flex flex-col justify-between gap-6 ${
+                  tier.featured ? "border-[#C99A2E] border-t-2" : ""
+                }`}
+              >
+                <div className="space-y-4">
+                  <div className="flex items-center justify-between">
+                    <h3 className="font-serif-display text-2xl font-semibold text-[#141414]">
+                      {tier.name}
+                    </h3>
+                    {tier.featured && (
+                      <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[#F5F2EB] border border-[#C99A2E] text-[#7A5910]">
+                        Recommended
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-baseline gap-1.5">
+                    <span className="font-mono text-3xl font-bold tabular-nums text-[#141414]">
+                      {tier.price}
+                    </span>
+                    <span className="text-xs text-[#524E48]">
+                      {tier.cadence}
+                    </span>
+                  </div>
+                  <ul className="space-y-2 text-xs text-[#524E48] pt-2 border-t border-[#E6E0D4]">
+                    {tier.features.map((f) => (
+                      <li key={f} className="flex items-start gap-2">
+                        <Check className="w-3.5 h-3.5 text-[#C99A2E] shrink-0 mt-0.5" />
+                        <span>{f}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+
+                <Link
+                  href="/war-room"
+                  className={`w-full text-center py-2.5 px-4 text-xs font-medium uppercase tracking-wider rounded-[4px] transition-colors ${
+                    tier.featured
+                      ? "bg-[#8F1D24] text-white hover:bg-[#73161C]"
+                      : "bg-[#FFFFFF] text-[#141414] border border-[#E6E0D4] hover:border-[#C99A2E]"
+                  }`}
+                >
+                  {tier.cta}
+                </Link>
+              </div>
+            ))}
+          </div>
+
+          {/* Final Callout */}
+          <div className="luxury-panel p-8 md:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 border-l-4 border-l-[#8F1D24]">
+            <div className="space-y-1.5">
+              <h3 className="font-serif-display text-2xl sm:text-3xl font-semibold text-[#141414]">
+                Ready to convene your 7-specialist council?
+              </h3>
+              <p className="text-sm text-[#524E48]">
+                Run a deterministic reality check in under 3 seconds with zero external API keys required.
+              </p>
+            </div>
+            <Link
+              href="/war-room"
+              className="inline-flex items-center justify-center gap-2 px-6 py-3 text-xs font-medium uppercase tracking-wider rounded-[4px] bg-[#8F1D24] text-white hover:bg-[#73161C] shrink-0 transition-colors"
+            >
+              Launch War Room
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      </section>
     </div>
   );
 }
