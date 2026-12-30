@@ -1,5 +1,9 @@
 import type {
   DialogueResponse,
+  JourneySimRequest,
+  JourneySimResponse,
+  JourneyStageGate,
+  MarketHistoryPoint,
   SimulateRequest,
   SimulateResponse,
 } from "./types";
@@ -7,12 +11,14 @@ import type {
 export const API_BASE =
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
 
-export const VENTURE_PRESETS: Array<{
+export const SAMPLE_IDEAS: Array<{
   label: string;
+  region: string;
   payload: SimulateRequest;
 }> = [
   {
-    label: "SaaS",
+    label: "AI Legal Copilot (SaaS)",
+    region: "North America",
     payload: {
       pitch:
         "B2B AI contract-review copilot for solo attorneys with Stripe billing, PDF upload, and automated clause risk alerts.",
@@ -22,7 +28,8 @@ export const VENTURE_PRESETS: Array<{
     },
   },
   {
-    label: "Hardware",
+    label: "Orchard Soil Sensor (Hardware)",
+    region: "India / APAC",
     payload: {
       pitch:
         "Solar-powered LoRaWAN soil moisture & NPK hardware sensor node for commercial orchards with cellular cloud telemetry.",
@@ -32,7 +39,8 @@ export const VENTURE_PRESETS: Array<{
     },
   },
   {
-    label: "Marketplace",
+    label: "Fractional CFO Network (Marketplace)",
+    region: "Europe / UK",
     payload: {
       pitch:
         "Two-sided B2B marketplace connecting seed-stage startups with vetted fractional CFOs, escrow payouts, and automated KYC.",
@@ -47,8 +55,7 @@ export function buildLocalFallbackSimulation(
   req: SimulateRequest
 ): SimulateResponse {
   const p = req.pitch.toLowerCase();
-  const hasAi =
-    p.includes("ai") || p.includes("llm") || p.includes("copilot");
+  const hasAi = p.includes("ai") || p.includes("llm") || p.includes("copilot");
   const hasHardware =
     req.venture_type.toLowerCase().includes("hardware") ||
     p.includes("hardware") ||
@@ -68,13 +75,13 @@ export function buildLocalFallbackSimulation(
   const active_agents: SimulateResponse["active_agents"] = [
     {
       id: "brand_legal",
-      role: "Brand & Legal",
+      role: "Legal",
       domain: "Brand / Domain / Legal",
       verdict: hasHardware || hasHealthOrPii ? "RISK" : "PASS",
       confidence: 0.88,
       memo: "Standardize clickwrap Terms of Service and verify trademark clearance prior to paid acquisition.",
       blind_spots: [
-        "No USPTO/domain defensive check logged.",
+        "No trademark or defensive domain check logged.",
         "Missing B2B pilot limitation-of-liability cap.",
       ],
       kill_switch_condition: "Cease-and-desist on primary brand mark.",
@@ -82,13 +89,13 @@ export function buildLocalFallbackSimulation(
     },
     {
       id: "database_infra",
-      role: "Database & Infra",
+      role: "Web / Full-Stack Dev",
       domain: "Database / Infra",
       verdict: hasHardware ? "RISK" : "PASS",
       confidence: 0.9,
-      memo: "Architecture sustains 1,000 MAU with stateless API and automated point-in-time recovery.",
+      memo: "Stateless API + managed Postgres/SQLite WAL handles first 1,000 MAU cleanly.",
       blind_spots: [
-        "Single-region primary database without tested PITR restore.",
+        "Single-region primary DB without tested PITR restore.",
         "Missing rate-limiter on bursty webhook endpoints.",
       ],
       kill_switch_condition: "p95 API latency > 2.5s under 200 concurrent users.",
@@ -96,7 +103,7 @@ export function buildLocalFallbackSimulation(
     },
     {
       id: "secops_ai",
-      role: "SecOps & AI Guard",
+      role: "SecOps",
       domain: "Security / AI Guardrails",
       verdict: secVerdict,
       confidence: 0.93,
@@ -113,7 +120,7 @@ export function buildLocalFallbackSimulation(
     },
     {
       id: "budget_cfo",
-      role: "Budget & Burn CFO",
+      role: "CFO",
       domain: "Monthly Budget & Burn",
       verdict: cfoVerdict,
       confidence: 0.92,
@@ -141,20 +148,20 @@ export function buildLocalFallbackSimulation(
     },
     {
       id: "revenue_gtm",
-      role: "Revenue & GTM",
+      role: "GTM",
       domain: "Revenue / GTM",
       verdict: p.includes("marketplace") ? "RISK" : "PASS",
       confidence: 0.87,
       memo: "Narrow ICP to a single beachhead vertical; avoid freemium until Day-30 retention exceeds 40%.",
       blind_spots: [
-        "Value proposition lacks a 10x ROI anchor for the first 10 design partners.",
+        "Value proposition lacks a 10x ROI anchor for first 10 design partners.",
       ],
       kill_switch_condition: "Zero paid conversions after 25 qualified discovery calls.",
       recommended_fix: "Launch concierge onboarding for 5 paid design partners.",
     },
     {
       id: "user_edge",
-      role: "User & Edge-Case",
+      role: "Edge-Case",
       domain: "Real-Time User Edge-Cases",
       verdict: "RISK",
       confidence: 0.89,
@@ -172,9 +179,10 @@ export function buildLocalFallbackSimulation(
   return {
     simulation_id: 0,
     project_title: `${req.pitch.split(" ").slice(0, 5).join(" ")} (${req.venture_type})`,
-    overall_readiness_score: cfoVerdict === "BLOCK" || secVerdict === "BLOCK" ? 59.5 : 76.5,
+    overall_readiness_score:
+      cfoVerdict === "BLOCK" || secVerdict === "BLOCK" ? 59.5 : 76.5,
     executive_summary:
-      "Chief of Staff Synthesis (Local Fallback): 7-domain audit completed with deterministic guardrails.",
+      "CEO Synthesis: 7-domain audit complete with deterministic guardrails.",
     active_agents,
     debates: [
       {
@@ -187,49 +195,115 @@ export function buildLocalFallbackSimulation(
     timeline_milestones: [
       {
         day: 1,
-        phase: "Day 1 · Architecture Lock",
-        title: "Scope Cut & Core Wedge Freeze",
+        phase: "Day 1 · Scope Lock",
+        title: "Core Wedge Freeze",
         event_type: "MVP_CUT",
         risk_score: 26,
-        projected_runway_months: 12.0,
+        projected_runway_months: 12,
         projected_burn_usd: baseBurn,
-        description: "Cut 40% of secondary features; lock single-tenant MVP wedge.",
-        mitigation: "Ship with 1-click sample preset and automated DB backup.",
-      },
-      {
-        day: 30,
-        phase: "Day 30 · Burn-Rate Shock",
-        title: "API / Infra Usage Spike (+38% Burn)",
-        event_type: "BURN_SHOCK",
-        risk_score: 48,
-        projected_runway_months: 9.4,
-        projected_burn_usd: Math.round(baseBurn * 1.38),
-        description: "Unthrottled retries push monthly spend past CFO threshold.",
-        mitigation: "Trigger hard quota cap at 80% budget.",
-      },
-      {
-        day: 60,
-        phase: "Day 60 · Launch-Day Traffic Spike",
-        title: "10x Concurrent Launch Surge",
-        event_type: "TRAFFIC_SPIKE",
-        risk_score: 42,
-        projected_runway_months: 10.2,
-        projected_burn_usd: Math.round(baseBurn * 1.2),
-        description: "Launch drives 10x concurrent requests and webhook bursts.",
-        mitigation: "Edge caching + connection pooling + fallback queue.",
-      },
-      {
-        day: 90,
-        phase: "Day 90 · Institutional Readiness",
-        title: "Unit Economics & Renewal Audit",
-        event_type: "LAUNCH_GATE",
-        risk_score: 18,
-        projected_runway_months: 14.5,
-        projected_burn_usd: Math.round(baseBurn * 0.95),
-        description: "Gross margin stabilized >72%; annual renewals budgeted.",
-        mitigation: "Lock Q2 growth budget to net-new MRR.",
+        description: "Cut 40% of secondary features; lock single-tenant MVP.",
+        mitigation: "Ship with 1-click sample preset and automated backup.",
       },
     ],
+  };
+}
+
+export function buildLocalFallbackJourney(
+  req: JourneySimRequest
+): JourneySimResponse {
+  const p = req.pitch.toLowerCase();
+  const isAi = p.includes("ai") || p.includes("llm") || p.includes("copilot");
+  const isHw = p.includes("hardware") || p.includes("iot") || p.includes("sensor");
+  const baseBurn = Math.max(400, req.monthly_budget_usd * 0.85);
+
+  const stage_gates: JourneyStageGate[] = [];
+  for (let yr = 1; yr <= req.horizon_years; yr++) {
+    const rev = Math.round(baseBurn * (yr === 1 ? 0.25 : Math.pow(1.15, yr) * 0.85));
+    const burn = Math.round(baseBurn * (1 + (yr - 1) * (isHw ? 0.45 : 0.28)));
+    const users = Math.round(120 * Math.pow(2.6, yr - 1));
+    stage_gates.push({
+      year: yr,
+      stage:
+        yr === 1
+          ? "Wedge Validation & Design Partners"
+          : yr === 2
+          ? "Repeatable GTM & Unit Economics"
+          : yr <= 4
+          ? "Multi-Region Scale & Compliance"
+          : "Category Expansion & M&A Optionality",
+      monthly_burn_usd: burn,
+      monthly_revenue_usd: rev,
+      active_users: users,
+      user_reaction:
+        yr === 1
+          ? "High curiosity; early churn if onboarding > 90 seconds."
+          : yr === 2
+          ? "Power users demand RBAC, audit logs, and SLA guarantees."
+          : "Procurement teams block deals without SOC2 & PII redaction.",
+      hiring_infra_bottleneck:
+        yr === 1
+          ? "Solo-founder context switching between support and shipping."
+          : yr === 2
+          ? "First Full-Stack / Infra hire + DB read replicas."
+          : "SecOps compliance overhead + customer success staffing.",
+      kill_switch_trigger:
+        yr === 1
+          ? "Zero paid renewals by Month 4."
+          : yr === 2
+          ? "Net Dollar Retention < 90% or CAC payback > 14 mo."
+          : "Gross margin drops below 62% from unthrottled compute.",
+      risk_score: yr === 1 ? (isHw ? 58 : 42) : yr === 2 ? 46 : 34,
+    });
+  }
+
+  const market_series_20y: MarketHistoryPoint[] = [];
+  const regimes: Record<number, string> = {
+    2008: "GFC Credit Contraction",
+    2009: "GFC Credit Contraction",
+    2015: "SaaS Compression",
+    2020: "Remote Digitization Shock",
+    2021: "Zero-Rate Liquidity Peak",
+    2022: "Rate-Hike Efficiency Reset",
+    2024: "AI Infrastructure Cycle",
+    2025: "AI Infrastructure Cycle",
+  };
+  for (let i = 0; i < 20; i++) {
+    const yr = 2006 + i;
+    const shock =
+      yr === 2008 || yr === 2009 || yr === 2022
+        ? -14
+        : yr === 2021 || yr === 2024 || yr === 2025
+        ? 18
+        : 0;
+    market_series_20y.push({
+      year: yr,
+      series_type: "Historical",
+      regime: regimes[yr] || "Steady Compounding",
+      demand_index: Number((52 + i * 3.1 + shock).toFixed(1)),
+      cost_index: Number((100 - i * 1.4 + (yr === 2022 || yr === 2023 ? 10 : 0)).toFixed(1)),
+      risk_adjusted_tam_b: Number((1.8 + i * 0.42 + (isAi && yr >= 2023 ? 0.9 : 0)).toFixed(2)),
+    });
+  }
+  const last = market_series_20y[market_series_20y.length - 1];
+  for (let off = 1; off <= req.horizon_years; off++) {
+    market_series_20y.push({
+      year: 2025 + off,
+      series_type: "Projected",
+      regime: "Simulated Horizon",
+      demand_index: Number((last.demand_index * Math.pow(1.09, off)).toFixed(1)),
+      cost_index: Number(Math.max(45, last.cost_index * Math.pow(0.97, off)).toFixed(1)),
+      risk_adjusted_tam_b: Number((last.risk_adjusted_tam_b * Math.pow(1.14, off)).toFixed(2)),
+    });
+  }
+
+  return {
+    project_title: `${req.pitch.split(" ").slice(0, 5).join(" ")} (Venture)`,
+    horizon_years: req.horizon_years,
+    target_region: req.target_region,
+    risk_adjusted_tam_b: market_series_20y[market_series_20y.length - 1].risk_adjusted_tam_b,
+    cagr_pct: isAi ? 14.2 : 11.4,
+    stage_gates,
+    market_series_20y,
   };
 }
 
@@ -264,7 +338,19 @@ export const api = {
     try {
       return await apiFetch<SimulateResponse>("/api/simulations/latest");
     } catch {
-      return buildLocalFallbackSimulation(VENTURE_PRESETS[0].payload);
+      return buildLocalFallbackSimulation(SAMPLE_IDEAS[0].payload);
+    }
+  },
+  journeySim: async (
+    payload: JourneySimRequest
+  ): Promise<JourneySimResponse> => {
+    try {
+      return await apiFetch<JourneySimResponse>("/api/journey-sim", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    } catch {
+      return buildLocalFallbackJourney(payload);
     }
   },
   dialogue: async (payload: {
@@ -280,9 +366,9 @@ export const api = {
       });
     } catch {
       return {
-        speaker: "Head Agent (CEO / Chief of Staff)",
-        reply: `For ${payload.project_title} (${payload.overall_readiness_score}/100 readiness), prioritize resolving any BLOCK verdicts in SecOps/CFO before scaling acquisition.`,
-        referenced_agents: ["Budget & Burn CFO", "SecOps & AI Guard"],
+        speaker: "CEO Main Brain",
+        reply: `For ${payload.project_title} (${payload.overall_readiness_score}/100 readiness), resolve any BLOCK verdicts in SecOps/CFO before scaling paid acquisition.`,
+        referenced_agents: ["CFO", "SecOps"],
       };
     }
   },

@@ -63,3 +63,41 @@ class DialogueResponse(BaseModel):
     speaker: str
     reply: str
     referenced_agents: list[str]
+
+
+class JourneySimRequest(BaseModel):
+    pitch: str = Field(min_length=5)
+    horizon_years: Literal[2, 3, 5, 7, 10] = 5
+    monthly_budget_usd: float = Field(default=1800.0, ge=0)
+    target_region: str = "North America"
+
+
+class JourneyStageGate(BaseModel):
+    year: int
+    stage: str
+    monthly_burn_usd: float
+    monthly_revenue_usd: float
+    active_users: int
+    user_reaction: str
+    hiring_infra_bottleneck: str
+    kill_switch_trigger: str
+    risk_score: int = Field(ge=0, le=100)
+
+
+class MarketHistoryPoint(BaseModel):
+    year: int
+    series_type: Literal["Historical", "Projected"]
+    regime: str
+    demand_index: float
+    cost_index: float
+    risk_adjusted_tam_b: float
+
+
+class JourneySimResponse(BaseModel):
+    project_title: str
+    horizon_years: int
+    target_region: str
+    risk_adjusted_tam_b: float
+    cagr_pct: float
+    stage_gates: list[JourneyStageGate]
+    market_series_20y: list[MarketHistoryPoint]

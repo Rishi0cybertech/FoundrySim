@@ -2,444 +2,325 @@
 
 import React, { useState } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
-import { ArrowRight, Check } from "lucide-react";
+import {
+  ArrowUpRight,
+  Bot,
+  Compass,
+  Download,
+  Send,
+  Sparkles,
+} from "lucide-react";
 import { useSimulation } from "@/components/SimulationContext";
-import { ArchitecturalPedestal } from "@/components/ArchitecturalPedestal";
 import { VerdictBadge } from "@/components/VerdictBadge";
-import { VENTURE_PRESETS } from "@/lib/api";
+import { SAMPLE_IDEAS } from "@/lib/api";
 
-const WORKFLOW_STEPS = [
-  {
-    num: "01",
-    title: "Submit Venture Brief",
-    body: "Enter your product thesis, monthly burn ceiling, and target customer segment in plain English.",
-  },
-  {
-    num: "02",
-    title: "7 Specialists Audit",
-    body: "Legal, Infra, SecOps, CFO, Yearly Ops, GTM, and Edge-Case agents run deterministic blind-spot checks.",
-  },
-  {
-    num: "03",
-    title: "Adversarial Synthesis",
-    body: "The Head Agent resolves conflicts between growth velocity, burn limits, and security guardrails.",
-  },
-  {
-    num: "04",
-    title: "90-Day Execution Gate",
-    body: "Inspect kill-switch thresholds and stress-test Day-30 burn shocks and Day-60 launch surges.",
-  },
-];
+export default function FounderWelcomeChatPage() {
+  const { simulation, runSimulation, loading, targetRegion, setTargetRegion } =
+    useSimulation();
 
-const TIERS = [
-  {
-    name: "Solo Founder",
-    price: "$0",
-    cadence: "Local / Offline",
-    features: [
-      "7-Domain Deterministic Audit",
-      "Instant SaaS, Hardware & Marketplace Presets",
-      "Day-1 to Day-90 Burn & Runway Scrubber",
-    ],
-    cta: "Start Free Audit",
-    featured: false,
-  },
-  {
-    name: "Advisory Studio",
-    price: "$49",
-    cadence: "per month",
-    features: [
-      "Unlimited War Room Simulations",
-      "CEO Conversational Stress-Testing",
-      "Exportable Boardroom Audit Memorandums",
-    ],
-    cta: "Launch War Room",
-    featured: true,
-  },
-  {
-    name: "Institutional",
-    price: "$199",
-    cadence: "per cohort",
-    features: [
-      "Accelerator & Venture Studio Workspaces",
-      "Custom CFO & Compliance Kill-Switch Rules",
-      "Dedicated SQLite / Postgres Persistence",
-    ],
-    cta: "Open Console",
-    featured: false,
-  },
-];
-
-export default function FlagshipLandingPage() {
-  const router = useRouter();
-  const { simulation, runSimulation, loading } = useSimulation();
-
-  const [pitch, setPitch] = useState(VENTURE_PRESETS[0].payload.pitch);
+  const [pitch, setPitch] = useState(SAMPLE_IDEAS[0].payload.pitch);
   const [budget, setBudget] = useState(
-    VENTURE_PRESETS[0].payload.monthly_budget_usd
+    SAMPLE_IDEAS[0].payload.monthly_budget_usd
   );
-  const [targetUsers, setTargetUsers] = useState(
-    VENTURE_PRESETS[0].payload.target_users
-  );
-  const [ventureType, setVentureType] = useState(
-    VENTURE_PRESETS[0].payload.venture_type
-  );
-  const [activeDomainIdx, setActiveDomainIdx] = useState(0);
+  const [region, setRegion] = useState(targetRegion);
 
-  const applyPreset = (idx: number) => {
-    const p = VENTURE_PRESETS[idx].payload;
-    setPitch(p.pitch);
-    setBudget(p.monthly_budget_usd);
-    setTargetUsers(p.target_users);
-    setVentureType(p.venture_type);
+  const handleChip = async (idx: number) => {
+    const sample = SAMPLE_IDEAS[idx];
+    setPitch(sample.payload.pitch);
+    setBudget(sample.payload.monthly_budget_usd);
+    setRegion(sample.region);
+    setTargetRegion(sample.region);
+    await runSimulation(sample.payload, sample.region);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    const res = await runSimulation({
-      pitch,
-      monthly_budget_usd: Number(budget),
-      target_users: targetUsers,
-      venture_type: ventureType,
-    });
-    if (res) {
-      router.push("/war-room");
-    }
+    if (!pitch.trim()) return;
+    await runSimulation(
+      {
+        pitch: pitch.trim(),
+        monthly_budget_usd: Number(budget),
+        target_users: `${region} early adopters`,
+        venture_type: pitch.toLowerCase().includes("hardware")
+          ? "Hardware/IoT"
+          : pitch.toLowerCase().includes("marketplace")
+          ? "Marketplace"
+          : "SaaS",
+      },
+      region
+    );
   };
 
-  const agents = simulation?.active_agents || [];
-  const previewAgent = agents[activeDomainIdx] ?? agents[0];
+  const handleExportAudit = () => {
+    if (!simulation) return;
+    const lines = [
+      `# FoundrySim Executive Audit — ${simulation.project_title}`,
+      `Readiness Score: ${simulation.overall_readiness_score}/100`,
+      `Summary: ${simulation.executive_summary}`,
+      "",
+      ...simulation.active_agents.map(
+        (a) =>
+          `## ${a.role} [${a.verdict}] (${Math.round(a.confidence * 100)}%)\n- Memo: ${a.memo}\n- Kill-Switch: ${a.kill_switch_condition}\n- Fix: ${a.recommended_fix}\n`
+      ),
+    ];
+    const blob = new Blob([lines.join("\n")], { type: "text/markdown" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = "foundrysim_audit.md";
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+
+  const cfo = simulation?.active_agents.find((a) => a.id === "budget_cfo");
+  const gtm = simulation?.active_agents.find((a) => a.id === "revenue_gtm");
+  const sec = simulation?.active_agents.find((a) => a.id === "secops_ai");
+  const edge = simulation?.active_agents.find((a) => a.id === "user_edge");
 
   return (
-    <div className="bg-[#FFFFFF]">
-      {/* 1. Editorial Split Hero */}
-      <section className="max-w-6xl mx-auto px-4 sm:px-6 py-12 md:py-20">
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-10 lg:gap-12 items-center">
-          {/* Left Column: Editorial Headline + Inline Pitch Intake */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6 space-y-6"
-          >
-            <div className="inline-flex items-center gap-2 text-[11px] font-mono uppercase tracking-widest text-[#524E48]">
-              <span className="w-2 h-2 rounded-full bg-[#C99A2E]" />
-              Executive Venture Reality Check
-            </div>
-
-            <h1 className="font-serif-display text-4xl sm:text-5xl font-semibold text-[#141414] leading-[1.08]">
-              Audit your startup like an institutional advisory board.
-            </h1>
-
-            <p className="text-sm sm:text-base text-[#524E48] leading-relaxed max-w-xl">
-              Simulate 7 specialist advisors in real time to surface legal,
-              infrastructure, security, and burn-rate blind spots before you ship.
-            </p>
-
-            {/* Sample Venture Presets */}
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="text-[11px] font-mono uppercase tracking-wider text-[#524E48] mr-1">
-                Presets:
-              </span>
-              {VENTURE_PRESETS.map((preset, idx) => (
-                <button
-                  key={preset.label}
-                  type="button"
-                  onClick={() => applyPreset(idx)}
-                  className={`px-3 py-1 text-xs font-medium rounded-[4px] border transition-colors ${
-                    ventureType === preset.payload.venture_type
-                      ? "bg-[#141414] text-white border-[#C99A2E]"
-                      : "bg-[#F5F2EB] text-[#141414] border-[#E6E0D4] hover:border-[#C99A2E]"
-                  }`}
-                >
-                  {preset.label}
-                </button>
-              ))}
-            </div>
-
-            {/* Inline Pitch Intake */}
-            <form onSubmit={handleSubmit} className="space-y-3 pt-1">
-              <textarea
-                rows={3}
-                required
-                minLength={10}
-                placeholder="Describe your startup idea, budget, and target users..."
-                value={pitch}
-                onChange={(e) => setPitch(e.target.value)}
-                className="w-full text-sm bg-[#FFFFFF] border border-[#E6E0D4] rounded-[6px] p-3.5 text-[#141414] placeholder:text-[#524E48]/70 focus:outline-none focus:border-[#8F1D24]"
-              />
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[#524E48] mb-1">
-                    Budget ($/mo)
-                  </label>
-                  <input
-                    type="number"
-                    min={0}
-                    required
-                    value={budget}
-                    onChange={(e) => setBudget(Number(e.target.value))}
-                    className="w-full text-xs font-mono tabular-nums bg-[#F5F2EB] border border-[#E6E0D4] rounded-[4px] px-3 py-2 text-[#141414]"
-                  />
-                </div>
-                <div className="sm:col-span-2">
-                  <label className="block text-[11px] font-mono uppercase tracking-wider text-[#524E48] mb-1">
-                    Target Users
-                  </label>
-                  <input
-                    type="text"
-                    required
-                    value={targetUsers}
-                    onChange={(e) => setTargetUsers(e.target.value)}
-                    className="w-full text-xs bg-[#F5F2EB] border border-[#E6E0D4] rounded-[4px] px-3 py-2 text-[#141414]"
-                  />
-                </div>
-              </div>
-
-              <div className="pt-1 flex flex-wrap items-center gap-3">
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="inline-flex items-center gap-2 px-6 py-3 text-xs font-medium uppercase tracking-wider rounded-[4px] bg-[#8F1D24] text-white hover:bg-[#73161C] disabled:opacity-60 transition-colors"
-                >
-                  {loading ? "Simulating Council..." : "Launch War Room"}
-                  <ArrowRight className="w-3.5 h-3.5" />
-                </button>
-                <Link
-                  href="/audit"
-                  className="px-4 py-3 text-xs font-medium text-[#141414] border border-[#E6E0D4] rounded-[4px] hover:border-[#C99A2E] transition-colors"
-                >
-                  View 7-Point Audit
-                </Link>
-              </div>
-            </form>
-          </motion.div>
-
-          {/* Right Column: Museum-Grade Matte Architectural Pedestal */}
-          <motion.div
-            initial={{ opacity: 0, y: 12 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.45, delay: 0.08, ease: [0.22, 1, 0.36, 1] }}
-            className="lg:col-span-6"
-          >
-            <ArchitecturalPedestal
-              agents={agents}
-              readinessScore={simulation?.overall_readiness_score ?? 76.5}
-              projectTitle={simulation?.project_title ?? "Venture Simulation"}
-              onSelectAgent={() => router.push("/war-room")}
-            />
-          </motion.div>
-        </div>
-      </section>
-
-      {/* 2. Band 1: How the Head Agent + 7 Specialists Work */}
-      <section className="border-t border-[#E6E0D4] bg-[#F5F2EB] py-16 md:py-20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-10">
-          <div className="max-w-2xl space-y-2">
-            <div className="text-[11px] font-mono uppercase tracking-widest text-[#8F1D24]">
-              Methodology
-            </div>
-            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#141414]">
-              How the Head Agent &amp; 7 Specialists operate.
-            </h2>
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5">
-            {WORKFLOW_STEPS.map((step) => (
-              <div
-                key={step.num}
-                className="luxury-card p-6 flex flex-col gap-3 border-t-2 border-t-[#C99A2E]"
-              >
-                <span className="font-mono text-xs font-semibold text-[#C99A2E] tabular-nums">
-                  {step.num}
-                </span>
-                <h3 className="font-serif-display text-xl font-semibold text-[#141414]">
-                  {step.title}
-                </h3>
-                <p className="text-xs text-[#524E48] leading-relaxed">
-                  {step.body}
-                </p>
-              </div>
-            ))}
-          </div>
-        </div>
-      </section>
-
-      {/* 3. Band 2: Interactive 7-Domain Blind-Spot Preview */}
-      <section className="border-t border-[#E6E0D4] bg-[#FFFFFF] py-16 md:py-20">
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-8">
-          <div className="flex flex-col md:flex-row md:items-end justify-between gap-4">
-            <div className="space-y-2">
-              <div className="text-[11px] font-mono uppercase tracking-widest text-[#8F1D24]">
-                7-Domain Reality Check
-              </div>
-              <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#141414]">
-                Inspect every solo-founder blind spot.
-              </h2>
-            </div>
-            <Link
-              href="/audit"
-              className="text-xs font-medium text-[#8F1D24] hover:underline"
-            >
-              Open Full Audit Matrix →
-            </Link>
-          </div>
-
-          {/* 7 Domain Tabs */}
-          <div className="flex flex-wrap gap-2 border-b border-[#E6E0D4] pb-4">
-            {agents.map((ag, idx) => (
-              <button
-                key={ag.id}
-                type="button"
-                onClick={() => setActiveDomainIdx(idx)}
-                className={`px-3.5 py-2 text-xs font-medium rounded-[4px] border transition-colors ${
-                  activeDomainIdx === idx
-                    ? "bg-[#8F1D24] text-white border-[#8F1D24]"
-                    : "bg-[#F5F2EB] text-[#141414] border-[#E6E0D4] hover:border-[#C99A2E]"
-                }`}
-              >
-                {ag.role}
-              </button>
-            ))}
-          </div>
-
-          {previewAgent && (
-            <div className="luxury-panel p-6 md:p-8 grid grid-cols-1 md:grid-cols-12 gap-6">
-              <div className="md:col-span-5 space-y-3">
-                <div className="text-[10px] font-mono uppercase tracking-widest text-[#524E48]">
-                  {previewAgent.domain}
-                </div>
-                <div className="flex items-center gap-3">
-                  <h3 className="font-serif-display text-2xl font-semibold text-[#141414]">
-                    {previewAgent.role}
-                  </h3>
-                  <VerdictBadge verdict={previewAgent.verdict} />
-                </div>
-                <p className="text-sm text-[#524E48] leading-relaxed">
-                  {previewAgent.memo}
-                </p>
-                <div className="pt-2 font-mono text-xs text-[#141414] tabular-nums">
-                  Confidence: {(previewAgent.confidence * 100).toFixed(0)}%
-                </div>
-              </div>
-
-              <div className="md:col-span-7 grid grid-cols-1 sm:grid-cols-2 gap-4">
-                <div className="p-4 rounded-[4px] bg-[#F5F2EB] border border-[#E6E0D4] space-y-2">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#524E48]">
-                    Blind Spots Caught
-                  </div>
-                  <ul className="space-y-1.5 text-xs text-[#141414]">
-                    {previewAgent.blind_spots.map((b, i) => (
-                      <li key={i}>• {b}</li>
-                    ))}
-                  </ul>
-                </div>
-                <div className="p-4 rounded-[4px] bg-[#FFFFFF] border border-[#E6E0D4] border-l-2 border-l-[#8F1D24] space-y-2">
-                  <div className="text-[10px] font-mono uppercase tracking-wider text-[#8F1D24]">
-                    Kill-Switch &amp; Fix
-                  </div>
-                  <p className="text-xs text-[#141414]">
-                    <strong>Trigger:</strong> {previewAgent.kill_switch_condition}
-                  </p>
-                  <p className="text-xs text-[#524E48]">
-                    <strong>Fix:</strong> {previewAgent.recommended_fix}
-                  </p>
-                </div>
-              </div>
-            </div>
-          )}
-        </div>
-      </section>
-
-      {/* 4. Band 3: Transparent Tier Comparison & Final Callout */}
-      <section
-        id="pricing"
-        className="border-t border-[#E6E0D4] bg-[#F5F2EB] py-16 md:py-20"
+    <div className="max-w-4xl mx-auto space-y-8 py-4">
+      {/* Executive Welcome Header */}
+      <motion.section
+        initial={{ opacity: 0, y: 10 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
+        className="space-y-4"
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-6 space-y-12">
-          <div className="max-w-2xl space-y-2">
-            <div className="text-[11px] font-mono uppercase tracking-widest text-[#8F1D24]">
-              Advisory Tiers
-            </div>
-            <h2 className="font-serif-display text-3xl sm:text-4xl font-semibold text-[#141414]">
-              Transparent institutional pricing.
-            </h2>
+        <div className="space-y-1.5">
+          <div
+            className="text-[11px] font-mono uppercase tracking-widest flex items-center gap-2"
+            style={{ color: "var(--accent-primary)" }}
+          >
+            <Sparkles className="w-3.5 h-3.5" />
+            CEO Main Brain · Reality-Check Console
           </div>
+          <h1 className="font-serif-display text-4xl sm:text-5xl font-semibold">
+            Welcome, Founder
+          </h1>
+          <p className="text-xs sm:text-sm" style={{ color: "var(--text-muted)" }}>
+            Submit your venture thesis, monthly burn ceiling, and target region for an instant 7-specialist synthesis.
+          </p>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
-            {TIERS.map((tier) => (
-              <div
-                key={tier.name}
-                className={`luxury-card p-6 flex flex-col justify-between gap-6 ${
-                  tier.featured ? "border-[#C99A2E] border-t-2" : ""
-                }`}
+        {/* Instant Sample-Idea Chips */}
+        <div className="flex flex-wrap gap-2">
+          {SAMPLE_IDEAS.map((s, idx) => (
+            <button
+              key={s.label}
+              type="button"
+              onClick={() => handleChip(idx)}
+              className="px-3 py-1.5 text-xs font-medium rounded-[6px] border transition-colors"
+              style={{
+                backgroundColor: "var(--bg-card)",
+                borderColor: "var(--border-hairline)",
+                color: "var(--text-ink)",
+              }}
+            >
+              {s.label}
+            </button>
+          ))}
+        </div>
+      </motion.section>
+
+      {/* Centerpiece Chat Input Window */}
+      <section className="theme-card p-5 space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <textarea
+            rows={2}
+            required
+            minLength={10}
+            value={pitch}
+            onChange={(e) => setPitch(e.target.value)}
+            placeholder="Describe your startup idea, product wedge, and core user..."
+            className="w-full text-sm rounded-[6px] border p-3 focus:outline-none"
+            style={{
+              backgroundColor: "var(--bg-canvas)",
+              borderColor: "var(--border-hairline)",
+              color: "var(--text-ink)",
+            }}
+          />
+          <div className="grid grid-cols-1 sm:grid-cols-12 gap-2.5 items-end">
+            <div className="sm:col-span-4">
+              <label
+                className="block text-[10px] font-mono uppercase tracking-wider mb-1"
+                style={{ color: "var(--text-muted)" }}
               >
-                <div className="space-y-4">
-                  <div className="flex items-center justify-between">
-                    <h3 className="font-serif-display text-2xl font-semibold text-[#141414]">
-                      {tier.name}
-                    </h3>
-                    {tier.featured && (
-                      <span className="text-[10px] font-mono uppercase tracking-wider px-2 py-0.5 rounded-[4px] bg-[#F5F2EB] border border-[#C99A2E] text-[#7A5910]">
-                        Recommended
-                      </span>
-                    )}
-                  </div>
-                  <div className="flex items-baseline gap-1.5">
-                    <span className="font-mono text-3xl font-bold tabular-nums text-[#141414]">
-                      {tier.price}
-                    </span>
-                    <span className="text-xs text-[#524E48]">
-                      {tier.cadence}
-                    </span>
-                  </div>
-                  <ul className="space-y-2 text-xs text-[#524E48] pt-2 border-t border-[#E6E0D4]">
-                    {tier.features.map((f) => (
-                      <li key={f} className="flex items-start gap-2">
-                        <Check className="w-3.5 h-3.5 text-[#C99A2E] shrink-0 mt-0.5" />
-                        <span>{f}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </div>
-
-                <Link
-                  href="/war-room"
-                  className={`w-full text-center py-2.5 px-4 text-xs font-medium uppercase tracking-wider rounded-[4px] transition-colors ${
-                    tier.featured
-                      ? "bg-[#8F1D24] text-white hover:bg-[#73161C]"
-                      : "bg-[#FFFFFF] text-[#141414] border border-[#E6E0D4] hover:border-[#C99A2E]"
-                  }`}
-                >
-                  {tier.cta}
-                </Link>
-              </div>
-            ))}
+                Monthly Budget ($)
+              </label>
+              <input
+                type="number"
+                min={0}
+                required
+                value={budget}
+                onChange={(e) => setBudget(Number(e.target.value))}
+                className="w-full text-xs font-mono tabular-nums rounded-[6px] border px-3 py-2"
+                style={{
+                  backgroundColor: "var(--bg-canvas)",
+                  borderColor: "var(--border-hairline)",
+                }}
+              />
+            </div>
+            <div className="sm:col-span-5">
+              <label
+                className="block text-[10px] font-mono uppercase tracking-wider mb-1"
+                style={{ color: "var(--text-muted)" }}
+              >
+                Target Region
+              </label>
+              <select
+                value={region}
+                onChange={(e) => setRegion(e.target.value)}
+                className="w-full text-xs rounded-[6px] border px-3 py-2"
+                style={{
+                  backgroundColor: "var(--bg-canvas)",
+                  borderColor: "var(--border-hairline)",
+                }}
+              >
+                <option value="North America">North America</option>
+                <option value="India / APAC">India / APAC</option>
+                <option value="Europe / UK">Europe / UK</option>
+                <option value="Global Remote">Global Remote</option>
+              </select>
+            </div>
+            <div className="sm:col-span-3">
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full inline-flex items-center justify-center gap-1.5 py-2 px-3 text-xs font-semibold rounded-[6px] disabled:opacity-60 transition-opacity"
+                style={{
+                  backgroundColor: "var(--accent-primary)",
+                  color: "var(--accent-contrast)",
+                }}
+              >
+                <Send className="w-3.5 h-3.5" />
+                {loading ? "Simulating..." : "Run CEO"}
+              </button>
+            </div>
           </div>
+        </form>
+      </section>
 
-          {/* Final Callout */}
-          <div className="luxury-panel p-8 md:p-10 flex flex-col md:flex-row md:items-center justify-between gap-6 border-l-4 border-l-[#8F1D24]">
-            <div className="space-y-1.5">
-              <h3 className="font-serif-display text-2xl sm:text-3xl font-semibold text-[#141414]">
-                Ready to convene your 7-specialist council?
-              </h3>
-              <p className="text-sm text-[#524E48]">
-                Run a deterministic reality check in under 3 seconds with zero external API keys required.
+      {/* Structured 4-Card Visual Response */}
+      {simulation && (
+        <motion.section
+          key={simulation.project_title}
+          initial={{ opacity: 0, y: 10 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.3, ease: [0.22, 1, 0.36, 1] }}
+          className="space-y-4"
+        >
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* 1) Real Scope & Wedge */}
+            <div className="theme-card theme-card-hover p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span
+                  className="text-[10px] font-mono uppercase tracking-wider"
+                  style={{ color: "var(--accent-primary)" }}
+                >
+                  01 · Real Scope &amp; Wedge
+                </span>
+                <span className="text-[10px] font-mono tabular-nums px-2 py-0.5 rounded-[4px] border" style={{ borderColor: "var(--border-hairline)" }}>
+                  Score {simulation.overall_readiness_score.toFixed(1)}
+                </span>
+              </div>
+              <p className="text-xs leading-relaxed line-clamp-2">
+                {simulation.project_title} — lock single-tenant MVP wedge and cut 40% secondary scope on Day 1.
               </p>
             </div>
-            <Link
-              href="/war-room"
-              className="inline-flex items-center justify-center gap-2 px-6 py-3 text-xs font-medium uppercase tracking-wider rounded-[4px] bg-[#8F1D24] text-white hover:bg-[#73161C] shrink-0 transition-colors"
-            >
-              Launch War Room
-              <ArrowRight className="w-3.5 h-3.5" />
-            </Link>
+
+            {/* 2) Real Target Market */}
+            <div className="theme-card theme-card-hover p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span
+                  className="text-[10px] font-mono uppercase tracking-wider"
+                  style={{ color: "var(--accent-primary)" }}
+                >
+                  02 · Real Target Market (ICP)
+                </span>
+                <VerdictBadge verdict={gtm?.verdict || "PASS"} />
+              </div>
+              <p className="text-xs leading-relaxed line-clamp-2">
+                {gtm?.memo || "Beachhead ICP in " + region + " with $99–$299/mo concierge pilot willingness to pay."}
+              </p>
+            </div>
+
+            {/* 3) Existing Flaws & Blind Spots */}
+            <div className="theme-card theme-card-hover p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span
+                  className="text-[10px] font-mono uppercase tracking-wider"
+                  style={{ color: "var(--accent-primary)" }}
+                >
+                  03 · Existing Flaws &amp; Blind Spots
+                </span>
+                <div className="flex gap-1">
+                  <VerdictBadge verdict={sec?.verdict || "RISK"} />
+                  <VerdictBadge verdict={cfo?.verdict || "RISK"} />
+                </div>
+              </div>
+              <p className="text-xs leading-relaxed line-clamp-2">
+                {sec?.blind_spots[0] || cfo?.blind_spots[0]}
+              </p>
+            </div>
+
+            {/* 4) Strengths & Untapped Build Areas */}
+            <div className="theme-card theme-card-hover p-4 space-y-2">
+              <div className="flex items-center justify-between">
+                <span
+                  className="text-[10px] font-mono uppercase tracking-wider"
+                  style={{ color: "var(--accent-primary)" }}
+                >
+                  04 · Strengths &amp; Untapped Areas
+                </span>
+                <VerdictBadge verdict={edge?.verdict || "PASS"} />
+              </div>
+              <p className="text-xs leading-relaxed line-clamp-2">
+                {edge?.recommended_fix || "Ship one-click sample presets and idempotency keys for rapid Day-1 activation."}
+              </p>
+            </div>
           </div>
-        </div>
-      </section>
+
+          {/* Inline Action Buttons */}
+          <div className="flex flex-wrap items-center gap-2.5 pt-1">
+            <Link
+              href="/journey"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-semibold rounded-[6px]"
+              style={{
+                backgroundColor: "var(--accent-primary)",
+                color: "var(--accent-contrast)",
+              }}
+            >
+              <Compass className="w-3.5 h-3.5" />
+              Simulate 2–10Y Journey
+              <ArrowUpRight className="w-3.5 h-3.5" />
+            </Link>
+            <Link
+              href="/agents"
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-[6px] border"
+              style={{
+                backgroundColor: "var(--bg-card)",
+                borderColor: "var(--border-hairline)",
+              }}
+            >
+              <Bot className="w-3.5 h-3.5" />
+              Open Agent Council
+            </Link>
+            <button
+              type="button"
+              onClick={handleExportAudit}
+              className="inline-flex items-center gap-1.5 px-4 py-2 text-xs font-medium rounded-[6px] border"
+              style={{
+                backgroundColor: "var(--bg-card)",
+                borderColor: "var(--border-hairline)",
+              }}
+            >
+              <Download className="w-3.5 h-3.5" />
+              Export Audit
+            </button>
+          </div>
+        </motion.section>
+      )}
     </div>
   );
 }

@@ -1,18 +1,43 @@
 @import "tailwindcss";
 
-:root {
-  --canvas: #FFFFFF;
-  --ivory: #F5F2EB;
-  --hairline: #E6E0D4;
-  --ink: #141414;
-  --muted-ink: #524E48;
-  --oxblood: #8F1D24;
-  --gold: #C99A2E;
+:root,
+html[data-theme="sky-night"] {
+  --bg-canvas: #0B1324;
+  --bg-card: #121D33;
+  --bg-elevated: #17243E;
+  --text-ink: #EEF2F7;
+  --text-muted: #9FB0C9;
+  --accent-primary: #D6B25E;
+  --accent-secondary: #D6B25E;
+  --accent-contrast: #0B1324;
+  --border-hairline: #243454;
+  --status-pass-bg: #17243E;
+  --status-pass-text: #EEF2F7;
+  --status-risk-bg: rgba(214, 178, 94, 0.14);
+  --status-risk-text: #D6B25E;
+  --status-block-bg: #8F1D24;
+  --status-block-text: #FFFFFF;
+}
+
+html[data-theme="desert"] {
+  --bg-canvas: #F4EFE6;
+  --bg-card: #FCF9F3;
+  --bg-elevated: #EFE7D9;
+  --text-ink: #231F1A;
+  --text-muted: #6B6054;
+  --accent-primary: #B4532A;
+  --accent-secondary: #C59B37;
+  --accent-contrast: #FFFFFF;
+  --border-hairline: #E3D9C6;
+  --status-pass-bg: #231F1A;
+  --status-pass-text: #FCF9F3;
+  --status-risk-bg: rgba(197, 155, 55, 0.16);
+  --status-risk-text: #8B6919;
+  --status-block-bg: #991B1B;
+  --status-block-text: #FFFFFF;
 }
 
 @theme inline {
-  --color-background: var(--canvas);
-  --color-foreground: var(--ink);
   --font-serif: "Cormorant Garamond", "Instrument Serif", Georgia, "Times New Roman", serif;
   --font-sans: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
@@ -20,16 +45,16 @@
 
 html,
 body {
-  background-color: var(--canvas);
-  color: var(--ink);
+  background-color: var(--bg-canvas);
+  color: var(--text-ink);
   font-family: "Plus Jakarta Sans", "Inter", system-ui, -apple-system, sans-serif;
   -webkit-font-smoothing: antialiased;
-  scroll-behavior: smooth;
+  transition: background-color 0.25s cubic-bezier(0.22, 1, 0.36, 1), color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .font-serif-display {
   font-family: "Cormorant Garamond", "Instrument Serif", Georgia, "Times New Roman", serif;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.02em;
 }
 
 .font-mono,
@@ -37,20 +62,14 @@ body {
   font-variant-numeric: tabular-nums;
 }
 
-.luxury-card {
-  background-color: #FFFFFF;
-  border: 1px solid #E6E0D4;
-  border-radius: 6px;
-  transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+.theme-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-hairline);
+  border-radius: 8px;
+  transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-.luxury-card:hover {
+.theme-card-hover:hover {
   transform: translateY(-2px);
-  border-color: #C99A2E;
-}
-
-.luxury-panel {
-  background-color: #FFFFFF;
-  border: 1px solid #E6E0D4;
-  border-radius: 6px;
+  border-color: var(--accent-secondary);
 }

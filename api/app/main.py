@@ -5,9 +5,20 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 
 from app.database import Base, SessionLocal, engine, get_db
-from app.engine import generate_ceo_dialogue, run_simulation_engine
+from app.engine import (
+    generate_ceo_dialogue,
+    run_journey_simulation,
+    run_simulation_engine,
+)
 from app.models import SimulationRun
-from app.schemas import DialogueRequest, DialogueResponse, SimulateRequest, SimulateResponse
+from app.schemas import (
+    DialogueRequest,
+    DialogueResponse,
+    JourneySimRequest,
+    JourneySimResponse,
+    SimulateRequest,
+    SimulateResponse,
+)
 
 
 DEFAULT_PRESET = SimulateRequest(
@@ -92,3 +103,8 @@ def get_latest_simulation(db: Session = Depends(get_db)):
 @app.post("/api/dialogue", response_model=DialogueResponse)
 def ceo_dialogue(req: DialogueRequest):
     return generate_ceo_dialogue(req)
+
+
+@app.post("/api/journey-sim", response_model=JourneySimResponse)
+def journey_simulation(req: JourneySimRequest):
+    return run_journey_simulation(req)

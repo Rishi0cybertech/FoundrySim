@@ -3,6 +3,10 @@ from app.schemas import (
     DebateLink,
     DialogueRequest,
     DialogueResponse,
+    JourneySimRequest,
+    JourneySimResponse,
+    JourneyStageGate,
+    MarketHistoryPoint,
     SimulateRequest,
     SimulateResponse,
     SpecialistVerdict,
@@ -351,4 +355,115 @@ def generate_ceo_dialogue(req: DialogueRequest) -> DialogueResponse:
             "and (3) stress-test Day-30 burn and Day-60 traffic spikes on the Timeline."
         ),
         referenced_agents=["Budget & Burn CFO", "SecOps & AI Guard", "Revenue & GTM"],
+    )
+
+
+def run_journey_simulation(req: JourneySimRequest) -> JourneySimResponse:
+    p = req.pitch.lower()
+    is_ai = any(k in p for k in ["ai", "llm", "copilot", "agent"])
+    is_hw = any(k in p for k in ["hardware", "iot", "sensor", "device"])
+    base_burn = max(400.0, req.monthly_budget_usd * 0.85)
+
+    gates: list[JourneyStageGate] = []
+    for yr in range(1, req.horizon_years + 1):
+        rev = round(base_burn * (0.25 if yr == 1 else (1.15 ** yr) * 0.85), 0)
+        burn = round(base_burn * (1.0 + (yr - 1) * (0.45 if is_hw else 0.28)), 0)
+        users = int(120 * (2.6 ** (yr - 1)))
+        if yr == 1:
+            stage = "Wedge Validation & Design Partners"
+            reaction = "High curiosity; early churn if onboarding > 90 seconds."
+            bottleneck = "Solo-founder context switching between support and shipping."
+            kill_switch = "Zero paid renewals by Month 4."
+            risk = 58 if is_hw else 42
+        elif yr == 2:
+            stage = "Repeatable GTM & Unit Economics"
+            reaction = "Power users demand RBAC, audit logs, and SLA guarantees."
+            bottleneck = "First full-time Full-Stack / Infra hire + DB read replicas."
+            kill_switch = "Net Dollar Retention < 90% or CAC payback > 14 months."
+            risk = 46
+        elif yr <= 4:
+            stage = "Multi-Region Scale & Compliance"
+            reaction = "Procurement teams block deals without SOC2 & PII redaction."
+            bottleneck = "SecOps compliance overhead + customer success staffing."
+            kill_switch = "Gross margin drops below 62% due to unthrottled compute."
+            risk = 38
+        else:
+            stage = "Category Expansion & M&A Optionality"
+            reaction = "Enterprise accounts expect multi-product workflows."
+            bottleneck = "Middle-management coordination & multi-year infra contracts."
+            kill_switch = "Annualized growth slows below 25% YoY."
+            risk = 28
+
+        gates.append(
+            JourneyStageGate(
+                year=yr,
+                stage=stage,
+                monthly_burn_usd=burn,
+                monthly_revenue_usd=rev,
+                active_users=users,
+                user_reaction=reaction,
+                hiring_infra_bottleneck=bottleneck,
+                kill_switch_trigger=kill_switch,
+                risk_score=risk,
+            )
+        )
+
+    # 20-Year Historical Basis (2006-2025) + Projected Horizon (2026+)
+    market_series: list[MarketHistoryPoint] = []
+    hist_regimes = {
+        2008: "GFC Credit Contraction",
+        2009: "GFC Credit Contraction",
+        2012: "Cloud & Mobile Expansion",
+        2015: "SaaS Compression",
+        2020: "Remote Digitization Shock",
+        2021: "Zero-Rate Liquidity Peak",
+        2022: "Rate-Hike Efficiency Reset",
+        2023: "Rate-Hike Efficiency Reset",
+        2024: "AI Infrastructure Cycle",
+        2025: "AI Infrastructure Cycle",
+    }
+    for idx, yr in enumerate(range(2006, 2026)):
+        regime = hist_regimes.get(yr, "Steady Compounding")
+        shock = -14.0 if yr in (2008, 2009, 2022) else (18.0 if yr in (2021, 2024, 2025) else 0.0)
+        demand = round(52.0 + idx * 3.1 + shock, 1)
+        cost = round(100.0 - idx * 1.4 + (10.0 if yr in (2022, 2023) else 0.0), 1)
+        tam = round(1.8 + idx * 0.42 + (0.9 if is_ai and yr >= 2023 else 0.0), 2)
+        market_series.append(
+            MarketHistoryPoint(
+                year=yr,
+                series_type="Historical",
+                regime=regime,
+                demand_index=demand,
+                cost_index=cost,
+                risk_adjusted_tam_b=tam,
+            )
+        )
+
+    last_demand = market_series[-1].demand_index
+    last_cost = market_series[-1].cost_index
+    last_tam = market_series[-1].risk_adjusted_tam_b
+    for offset in range(1, req.horizon_years + 1):
+        yr = 2025 + offset
+        demand = round(last_demand * (1.09 ** offset), 1)
+        cost = round(max(45.0, last_cost * (0.97 ** offset)), 1)
+        tam = round(last_tam * (1.14 ** offset), 2)
+        market_series.append(
+            MarketHistoryPoint(
+                year=yr,
+                series_type="Projected",
+                regime="Simulated Horizon",
+                demand_index=demand,
+                cost_index=cost,
+                risk_adjusted_tam_b=tam,
+            )
+        )
+
+    return JourneySimResponse(
+        project_title=_derive_title(req.pitch, "Venture"),
+        horizon_years=req.horizon_years,
+        target_region=req.target_region,
+        risk_adjusted_tam_b=market_series[-1].risk_adjusted_tam_b,
+        cagr_pct=14.2 if is_ai else 11.4,
+        stage_gates=gates,
+        market_series_20y=market_series,
     )

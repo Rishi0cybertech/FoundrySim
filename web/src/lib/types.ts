@@ -1,4 +1,6 @@
 export type VerdictType = "PASS" | "RISK" | "BLOCK";
+export type ThemeName = "sky-night" | "desert";
+export type HorizonYears = 2 | 3 | 5 | 7 | 10;
 
 export interface SimulateRequest {
   pitch: string;
@@ -47,6 +49,46 @@ export interface SimulateResponse {
   timeline_milestones: TimelineMilestone[];
   debates: DebateLink[];
 }
+
+export interface JourneySimRequest {
+  pitch: string;
+  horizon_years: HorizonYears;
+  monthly_budget_usd: number;
+  target_region: string;
+}
+
+export interface JourneyStageGate {
+  year: number;
+  stage: string;
+  monthly_burn_usd: number;
+  monthly_revenue_usd: number;
+  active_users: number;
+  user_reaction: string;
+  hiring_infra_bottleneck: string;
+  kill_switch_trigger: string;
+  risk_score: number;
+}
+
+export interface MarketHistoryPoint {
+  year: number;
+  series_type: "Historical" | "Projected";
+  regime: string;
+  demand_index: number;
+  cost_index: number;
+  risk_adjusted_tam_b: number;
+}
+
+export interface JourneySimResponse {
+  project_title: string;
+  horizon_years: HorizonYears;
+  target_region: string;
+  risk_adjusted_tam_b: float_num;
+  cagr_pct: number;
+  stage_gates: JourneyStageGate[];
+  market_series_20y: MarketHistoryPoint[];
+}
+
+type float_num = number;
 
 export interface DialogueResponse {
   speaker: string;
